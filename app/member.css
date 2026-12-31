@@ -158,8 +158,6 @@
 }
 .freeMeter,
 .checkMeter,
-.freeCaption,
-.freeCaption > span,
 .freeNext,
 .freeFoot,
 .freeFoot span {
@@ -194,36 +192,6 @@
 .checkMeter i.available {
   background: var(--accent);
 }
-.freeCaption {
-  justify-content: space-between;
-  margin: 25px 2px 14px;
-  font-weight: 550;
-  line-height: 1.25;
-}
-.freeCaption > span:last-child,
-.freeCaption button.link {
-  color: var(--text-secondary);
-  font-size: 0.88rem;
-  font-weight: 450;
-}
-.freeCaption .miniCard {
-  width: 39px;
-  height: 26px;
-  flex: none;
-}
-.flowPane {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.flowPane .chartAmount {
-  margin: 0;
-}
-.flowPane .chartAmount > div {
-  flex-wrap: wrap;
-  gap: 16px;
-  color: var(--foreground);
-}
 .freeBars {
   display: grid;
   gap: 16px;
@@ -253,13 +221,6 @@
 }
 .freeFigures .statementLines {
   margin: 12px 0 15px;
-}
-.freeFigures .dueLine {
-  margin: 0;
-}
-.freeFigures .dueLine svg {
-  flex: none;
-  color: var(--accent);
 }
 .freeNext {
   margin: 20px 0;
@@ -314,18 +275,6 @@
     width: 100%;
     font-size: 0.8rem;
   }
-  .freeCaption {
-    font-size: 0.88rem;
-    align-items: start;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .freeCaption .link {
-    white-space: nowrap;
-  }
-  .freeCaption > span {
-    gap: 7px;
-  }
   .freeNext {
     align-items: start;
     flex-direction: column;
@@ -338,9 +287,6 @@
   }
   .freeFoot .link {
     font-size: 0.85rem;
-  }
-  .flowPane .chartAmount > div {
-    gap: 4px 10px;
   }
 }
 .freeStart {

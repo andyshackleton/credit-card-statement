@@ -1,4 +1,6 @@
 import { Movement } from './Movement';
+import { StatementOverview } from './StatementOverview';
+import { statementView } from './statement-view.mjs';
 import { CreditUsage, Purchase, StatementNumbers } from './Details';
 import { labels, exportData } from './report-data.mjs';
 import { MobileNav } from './MobileNav';
@@ -6,7 +8,7 @@ import { gbp, Plan } from './plan';
 import { example } from './sample.mjs';
 import { Button } from './arc/button/button';
 import { Accordion } from './arc/accordion/accordion';
-import { ReceiptText, ChartSpline, Printer, FileCheck2, CalendarDays } from 'lucide-react';
+import { ReceiptText, ChartSpline, Printer, FileCheck2, CalendarDays, ChevronRight } from 'lucide-react';
 function Explanation({ data }) {
   const change = data.balanceChange,
     p = data.payment?.value;
@@ -33,7 +35,7 @@ function Explanation({ data }) {
     </>
   );
 }
-function Figures({ data }) {
+function Figures({ data, single, plan }) {
   const m = data.metrics;
   const rows =
     data.balanceBreakdown ||
@@ -53,70 +55,102 @@ function Figures({ data }) {
       }));
   const costs = m.interest && m.fees ? Math.round((m.interest.value + m.fees.value) * 100) / 100 : null;
   return (
-    <div className="reportGrid">
-      <div className="explain">
-        <h2>Why your balance changed</h2>
-        <p>
-          <Explanation data={data} />
-        </p>
-        {data.balanceBreakdown && data.balanceChange != null && data.payment?.value > 0 && (
-          <Movement outgoing={data.balanceChange + data.payment.value} paid={data.payment.value} />
-        )}
-        {!data.balanceBreakdown && (
-          <p className="hint">
-            We couldn’t reconcile a full breakdown. These are the figures we could check.
-          </p>
-        )}
-        <div className="rows">
-          {rows.map(({ label, page, value }, i) => (
-            <div key={i}>
-              <span>{label}</span>
-              {page && <small>p. {page}</small>}
-              <b>
-                {value == null
-                  ? 'Not found'
-                  : (i && i < rows.length - 1 && value > 0 ? '+' : '') + gbp(value, true)}
-              </b>
+    <div className={single ? 'accountPreview accountGrid statementGrid uploadedGrid' : 'reportGrid'}>
+      {single && (
+        <StatementOverview
+          row={single}
+          name={data === example ? 'Everyday' : 'Statement'}
+          period={m.statementDate?.value || 'Date unavailable'}
+          plan={plan}
+        />
+      )}
+      <div className={single ? 'freeSecondary' : 'reportColumns'}>
+        <div className={single ? 'pane freeFigures' : 'explain'}>
+          {single ? (
+            <div className="spread">
+              <h2>Statement breakdown</h2>
+              <ReceiptText size={19} />
             </div>
-          ))}
-        </div>
-        {costs !== null && (
-          <p className="hint">
-            Interest and fees this period totalled <b>{gbp(costs, true)}</b>.
-          </p>
-        )}
-        {m.promoEnd && (
-          <p className="hint">
-            Promotion ends <b>{m.promoEnd.value}</b> (p. {m.promoEnd.page}).
-          </p>
-        )}
-        <CreditUsage metrics={m} />
-      </div>
-      <div className="due">
-        <div className="paper">
-          <CalendarDays size={24} />
-          <h2>Payment due</h2>
-          <p>Minimum payment</p>
-          <strong>{gbp(m.minimum?.value)}</strong>
-          <p>{m.due ? 'Due by ' + m.due.value : 'Due date not found'}</p>
+          ) : (
+            <>
+              <h2>Why your balance changed</h2>
+              <p>
+                <Explanation data={data} />
+              </p>
+              {data.balanceBreakdown && data.balanceChange != null && data.payment?.value > 0 && (
+                <Movement outgoing={data.balanceChange + data.payment.value} paid={data.payment.value} />
+              )}
+              {!data.balanceBreakdown && (
+                <p className="hint">
+                  We couldn’t reconcile a full breakdown. These are the figures we could check.
+                </p>
+              )}
+            </>
+          )}
           <div className="rows">
-            {[
-              ['Interest', m.interest],
-              ['Fees', m.fees],
-              ...(m.estimatedInterest ? [['Next month’s estimated interest', m.estimatedInterest]] : []),
-            ].map(([k, r]) => (
-              <div key={k}>
-                {k}
-                <b>{gbp(r?.value, true)}</b>
+            {rows.map(({ label, page, value }, i) => (
+              <div key={i}>
+                <span>{label}</span>
+                {page && <small>p. {page}</small>}
+                <b>
+                  {value == null
+                    ? 'Not found'
+                    : (i && i < rows.length - 1 && value > 0 ? '+' : '') + gbp(value, true)}
+                </b>
               </div>
             ))}
           </div>
+          {costs !== null && (
+            <p className="hint">
+              Interest and fees this period totalled <b>{gbp(costs, true)}</b>.
+            </p>
+          )}
+          {single && m.estimatedInterest && (
+            <p className="hint">
+              Next month’s estimated interest is <b>{gbp(m.estimatedInterest.value, true)}</b>.
+            </p>
+          )}
+          {m.promoEnd && (
+            <p className="hint">
+              Promotion ends <b>{m.promoEnd.value}</b> (p. {m.promoEnd.page}).
+            </p>
+          )}
+          <CreditUsage metrics={m} />
         </div>
-        <Accordion
-          className="details"
-          defaultOpen={-1}
-          items={[{ title: 'Rates and statement figures', content: <StatementNumbers data={data} /> }]}
-        />
+        <div className="due">
+          {single ? (
+            <button className="singlePlanLink" onClick={plan}>
+              <CalendarDays size={19} />
+              <span>Compare monthly payments</span>
+              <ChevronRight size={18} />
+            </button>
+          ) : (
+            <div className="paper">
+              <CalendarDays size={24} />
+              <h2>Payment due</h2>
+              <p>Minimum payment</p>
+              <strong>{gbp(m.minimum?.value)}</strong>
+              <p>{m.due ? 'Due by ' + m.due.value : 'Due date not found'}</p>
+              <div className="rows">
+                {[
+                  ['Interest', m.interest],
+                  ['Fees', m.fees],
+                  ...(m.estimatedInterest ? [['Next month’s estimated interest', m.estimatedInterest]] : []),
+                ].map(([k, r]) => (
+                  <div key={k}>
+                    {k}
+                    <b>{gbp(r?.value, true)}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <Accordion
+            className="details"
+            defaultOpen={-1}
+            items={[{ title: 'Rates and statement figures', content: <StatementNumbers data={data} /> }]}
+          />
+        </div>
       </div>
     </div>
   );
@@ -252,48 +286,64 @@ export default function Report({
   const sample = data === example;
   const plan = page !== 'overview',
     multi = page === 'cards';
+  const singleView = !plus ? statementView(data) : null;
   const tabs = [
     ['overview', 'My Progress', ReceiptText],
     ['repayments', 'My Plan', ChartSpline],
   ];
   return (
     <>
-      <main id="main" className="wrap report" tabIndex={-1}>
+      <main id="main" className={singleView ? 'wrap report singleReport' : 'wrap report'} tabIndex={-1}>
         <div className="spread reportTop">
-          <div>
-            <div className="eyebrow">
-              <FileCheck2 />
-              {plus ? 'Statement Check Plus · Preview' : 'Statement Check Free'}
-              {sample ? ' · Sample' : ''}
-            </div>
-            <h1>
-              {multi
-                ? 'Compare cards'
-                : data.metrics.balance?.value < 0
-                  ? gbp(-data.metrics.balance.value, true) + ' credit'
-                  : gbp(data.metrics.balance?.value, true)}{' '}
-              {!multi && <span>{data.metrics.balance ? 'statement balance' : '· check your PDF'}</span>}
-            </h1>
-            {!plan && data.metrics.statementDate && (
-              <p className="statementDate">Statement dated {data.metrics.statementDate.value}</p>
-            )}
-            {!plan && (
-              <p className="quickDue">
-                {data.metrics.minimum && (
-                  <>
-                    Minimum payment <b>{gbp(data.metrics.minimum.value)}</b>{' '}
-                  </>
-                )}
-                {data.metrics.due && (
-                  <>
-                    {data.metrics.minimum ? 'due by' : 'Payment due by'} <b>{data.metrics.due.value}</b>
-                  </>
-                )}
+          {singleView ? (
+            <div>
+              <h1>
+                My <em>{plan ? 'Plan' : 'Progress'}</em>
+              </h1>
+              <p className="statementSub">
+                {plan
+                  ? (sample ? 'Sample' : 'Statement') + ' · ' + gbp(singleView.closing) + ' balance'
+                  : sample
+                    ? 'Free · Sample statement'
+                    : profile?.left + ' of 3 checks left this month'}
               </p>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div>
+              <div className="eyebrow">
+                <FileCheck2 />
+                {plus ? 'Statement Check Plus · Preview' : 'Statement Check Free'}
+                {sample ? ' · Sample' : ''}
+              </div>
+              <h1>
+                {multi
+                  ? 'Compare cards'
+                  : data.metrics.balance?.value < 0
+                    ? gbp(-data.metrics.balance.value, true) + ' credit'
+                    : gbp(data.metrics.balance?.value, true)}{' '}
+                {!multi && <span>{data.metrics.balance ? 'statement balance' : '· check your PDF'}</span>}
+              </h1>
+              {!plan && data.metrics.statementDate && (
+                <p className="statementDate">Statement dated {data.metrics.statementDate.value}</p>
+              )}
+              {!plan && (
+                <p className="quickDue">
+                  {data.metrics.minimum && (
+                    <>
+                      Minimum payment <b>{gbp(data.metrics.minimum.value)}</b>{' '}
+                    </>
+                  )}
+                  {data.metrics.due && (
+                    <>
+                      {data.metrics.minimum ? 'due by' : 'Payment due by'} <b>{data.metrics.due.value}</b>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
           <div className="reportTools">
-            {sample && (
+            {sample && !singleView && (
               <Button className="cta compact own" onClick={choose}>
                 <FolderOpen size={17} />
                 {multi ? 'Choose first PDF' : 'Use my statement'}
@@ -314,7 +364,7 @@ export default function Report({
             </button>
           ))}
         </nav>
-        {!sample && (
+        {!sample && !singleView && (
           <div className="cloudInfo">
             <span role="status">
               {syncError ||
@@ -361,11 +411,18 @@ export default function Report({
           </p>
         )}
         <div hidden={plan}>
-          <Figures data={data} />
+          <Figures data={data} single={singleView} plan={() => navigate('repayments')} />
           <div className="actions">
-            <Button className="cta" onClick={() => navigate('repayments')}>
-              Compare repayments
-            </Button>
+            {singleView ? (
+              <Button className="cta compact" onClick={choose}>
+                <FolderOpen size={17} />
+                {sample ? 'Use my statement' : 'Choose another PDF'}
+              </Button>
+            ) : (
+              <Button className="cta" onClick={() => navigate('repayments')}>
+                Compare repayments
+              </Button>
+            )}
             <button className="link inline" onClick={compareCards}>
               <WalletCards size={18} />
               {plus ? 'Compare multiple cards' : 'Compare cards · Plus preview'}
@@ -373,19 +430,6 @@ export default function Report({
           </div>
           <Purchase data={data} />
         </div>
-        {!multi && (!plus || sample) && (
-          <div className="plusInvite">
-            <p>
-              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
-              {sample
-                ? 'See the same December figures in the Plus demo.'
-                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
-            </p>
-            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
-              {sample ? 'See Plus sample' : 'Try Plus'}
-            </Button>
-          </div>
-        )}
         <div hidden={!plan}>
           <div className="seg cardTabs">
             <button onClick={() => navigate('repayments')} aria-pressed={!multi}>
@@ -395,7 +439,7 @@ export default function Report({
               {plus ? 'Multiple cards' : 'Multiple · Plus'}
             </button>
           </div>
-          <div hidden={multi}>
+          <div hidden={multi} className={singleView ? 'pane singlePlan' : undefined}>
             <Plan
               key={(data.comparison?.textHash || 'sample') + revision}
               data={data}
@@ -444,6 +488,29 @@ export default function Report({
             )}
           </div>
         </div>
+        {!multi && (!plus || sample) && (
+          <div className="plusInvite">
+            <p>
+              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
+              {sample
+                ? 'See the same December figures in the Plus demo.'
+                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
+            </p>
+            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
+              {sample ? 'See Plus sample' : 'Try Plus'}
+            </Button>
+          </div>
+        )}
+        {singleView && !sample && profile && (
+          <div className="cloudInfo">
+            <span>
+              Free · {profile.uploads} {profile.uploads === 1 ? 'upload' : 'uploads'} this month
+            </span>
+            <button className="link" onClick={account}>
+              My account
+            </button>
+          </div>
+        )}
         <div className="reportFoot">
           <p className="notice">
             {sample
@@ -481,7 +548,13 @@ export default function Report({
               [plus ? 'Multiple cards' : 'Multiple cards · Plus preview', WalletCards, compareCards],
             ],
           ],
-          ['Help', [['Guides & tools', BookOpen, guides]]],
+          [
+            'Help',
+            [
+              ['Guides & tools', BookOpen, guides],
+              ...(!sample ? [['My account', WalletCards, account]] : []),
+            ],
+          ],
         ]}
       />
     </>

@@ -2,8 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Home,
-  ArrowDownRight,
-  ArrowUpRight,
   ArrowRight,
   ChevronDown,
   ChevronRight,
@@ -20,7 +18,7 @@ import {
   LogOut,
   RotateCcw,
 } from 'lucide-react';
-import { Movement } from './Movement';
+import { CardIcon, Change, MetricSelect, StatementOverview } from './StatementOverview';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
 import { MobileNav } from './MobileNav';
@@ -42,28 +40,6 @@ const date = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'shor
 const money = (n) => gbp(Math.round(n * 100) / 100);
 const sum = (list) => list.reduce((a, b) => a + Number(b), 0);
 const short = (i) => months[i].slice(0, 3);
-const metrics = [
-  ['closing', 'Balance'],
-  ['spent', 'Spending'],
-  ['charges', 'Interest'],
-];
-
-function CardIcon({ id }) {
-  return (
-    <span aria-hidden="true" className={'miniCard tone' + id}>
-      <i />
-    </span>
-  );
-}
-function Change({ amount }) {
-  const Icon = amount > 0 ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className={'movement ' + (amount < 0 ? 'down' : '')}>
-      {amount !== 0 && <Icon size={16} />}
-      {amount === 0 ? 'Unchanged' : money(Math.abs(amount)) + (amount < 0 ? ' lower' : ' higher')}
-    </span>
-  );
-}
 function StatementRows({ row }) {
   return (
     <dl className="statementLines">
@@ -181,13 +157,7 @@ function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, s
               {cardView ? aliases[focus] : 'All cards'}
               <ChevronDown size={16} />
             </button>
-            <div className="metricSelect" role="group" aria-label="Chart metric">
-              {metrics.map(([key, title]) => (
-                <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>
-                  {title}
-                </button>
-              ))}
-            </div>
+            <MetricSelect {...{ metric, setMetric }} />
           </div>
           <div aria-live="polite" className="chartAmount">
             <p>
@@ -973,10 +943,25 @@ export function FreeDashboard({
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
   const estimate = valid && simulate([row], [Number(amount)], m);
   const sample = active == null;
-  const change = Math.round((row.closing - row.opening) * 100) / 100;
+
   const title = demo ? 'Free preview' : 'Free';
   const action = demo ? (left ? 'Choose sample' : 'Reopen sample') : left ? 'Choose a PDF' : 'Reopen a PDF';
   const offer = demo ? 'Explore Plus' : 'Try Plus';
+  const allowanceInfo = (
+    <div className="freeMeter">
+      <span className="checkMeter" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <i key={i} className={i < left ? 'available' : ''} />
+        ))}
+      </span>
+      <strong>{left} of 3 checks left this month</strong>
+      <span>
+        {demo ? demoUploads : profile.uploads}{' '}
+        {(demo ? demoUploads : profile.uploads) === 1 ? 'upload' : 'uploads'} · Repeats are free · Resets{' '}
+        {reset}
+      </span>
+    </div>
+  );
   const accountOptions = [
     ['Guides & tools', BookOpen, guides],
     ...(demo || profile.canEnable ? [[offer, WalletCards, upgrade]] : []),
@@ -1003,12 +988,18 @@ export function FreeDashboard({
           <ChevronDown size={15} />
         </button>
       </header>
-      <main id="main" className="wrap workspace freeDashboard" tabIndex={-1}>
+      <main
+        id="main"
+        className={'wrap workspace freeDashboard' + (!sample || view === 'plan' ? ' showingStatement' : '')}
+        tabIndex={-1}
+      >
         <div className="welcome">
           <div>
             <h1>
               {view === 'plan' ? (
-                'My Plan'
+                <>
+                  My <em>Plan</em>
+                </>
               ) : sample ? (
                 <>
                   Check your <em>statement.</em>
@@ -1019,15 +1010,21 @@ export function FreeDashboard({
                 </>
               )}
             </h1>
-            <p>
-              {sample
-                ? demo
+            {sample && view === 'progress' ? (
+              <p>
+                {demo
                   ? 'Try a fictional statement to see how Free works.'
-                  : view === 'plan'
-                    ? 'Use this fictional example or open a PDF to compare your own payments.'
-                    : 'Choose a statement to see what changed and try different payments.'
-                : 'Explore one fictional statement at a time.'}
-            </p>
+                  : 'Choose a statement to see what changed and try different payments.'}
+              </p>
+            ) : (
+              <p className="statementSub">
+                {view === 'plan'
+                  ? names[c] + ' · ' + label(m)
+                  : demo
+                    ? 'Sample · ' + left + ' of 3 left'
+                    : 'Free · Example figures'}
+              </p>
+            )}
           </div>
           <Button className="cta compact" disabled={!!busy} onClick={add}>
             <FileText size={18} />
@@ -1039,19 +1036,7 @@ export function FreeDashboard({
             {error}
           </p>
         )}
-        <div className="freeMeter">
-          <span className="checkMeter" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <i key={i} className={i < left ? 'available' : ''} />
-            ))}
-          </span>
-          <strong>{left} of 3 checks left this month</strong>
-          <span>
-            {demo ? demoUploads : profile.uploads}{' '}
-            {(demo ? demoUploads : profile.uploads) === 1 ? 'upload' : 'uploads'} · Repeats are free · Resets{' '}
-            {reset}
-          </span>
-        </div>
+        {sample && view === 'progress' && allowanceInfo}
         {sample && view === 'progress' ? (
           <div className="accountGrid freeStart">
             <section className="pane">
@@ -1092,65 +1077,45 @@ export function FreeDashboard({
           </div>
         ) : (
           <>
-            <div className="freeCaption">
-              <span>
-                <CardIcon id={c} />
-                {names[c]} · {label(m)}
-              </span>
-              {!sample ? (
-                <button className="link" onClick={() => review(undefined)}>
-                  <X size={16} />
-                  Close
-                </button>
-              ) : (
-                <span>Example</span>
-              )}
-            </div>
             {view === 'progress' ? (
-              <>
-                <div className="accountGrid">
-                  <section className="pane flowPane">
-                    <div className="chartAmount">
-                      <p>Closing balance</p>
-                      <div>
-                        <strong>{money(row.closing)}</strong>
-                        <Change amount={change} />
-                      </div>
-                    </div>
-                    <Movement outgoing={row.spent + row.charges} paid={row.paid} />
-                    <p className="summaryLine">
-                      {change > 0
-                        ? 'Spending and interest exceeded your payments by '
-                        : change < 0
-                          ? 'Your payments exceeded spending and interest by '
-                          : 'Payments matched spending and interest'}
-                      {change !== 0 && <b>{money(Math.abs(change))}</b>}.
-                    </p>
-                  </section>
+              <div className="accountGrid statementGrid">
+                <StatementOverview
+                  key={active}
+                  row={row}
+                  name={names[c]}
+                  card={c}
+                  period={label(m)}
+                  plan={compare}
+                />
+                <div className="freeSecondary">
                   <section className="pane freeFigures">
-                    <h2>What changed?</h2>
+                    <div className="spread">
+                      <h2>Statement breakdown</h2>
+                      <FileText size={19} />
+                    </div>
                     <StatementRows row={row} />
-                    <Due row={row} />
+                  </section>
+                  <section className="pane planShortcut freeNext">
+                    <div>
+                      <h2>My Plan</h2>
+                      <p>
+                        At {money(row.paid)} a month, the estimated finish is <b>{base.finish}</b>.
+                      </p>
+                      <small>At {row.rate}% annual interest, with no new spending or fees.</small>
+                    </div>
+                    <Button className="alt compact" variant="secondary" onClick={compare}>
+                      Compare payments <ArrowRight size={17} />
+                    </Button>
                   </section>
                 </div>
-                <section className="pane planShortcut freeNext">
-                  <div>
-                    <h2>My Plan</h2>
-                    <p>
-                      At {money(row.paid)} a month, the estimated finish is <b>{base.finish}</b>.
-                    </p>
-                    <small>At {row.rate}% annual interest, with no new spending or fees.</small>
-                  </div>
-                  <Button className="alt compact" variant="secondary" onClick={compare}>
-                    Compare payments <ArrowRight size={17} />
-                  </Button>
-                </section>
-              </>
+              </div>
             ) : (
               <div className="accountGrid planGrid freeScenario">
                 <section className="pane">
                   <h2>What if I paid more or less?</h2>
-                  <p>Try a monthly amount against this sample balance of {money(row.closing)}.</p>
+                  <p>
+                    Sample balance of {money(row.closing)} at {row.rate}% a year.
+                  </p>
                   <Input
                     label="Monthly payment (£)"
                     inputMode="decimal"
@@ -1159,6 +1124,12 @@ export function FreeDashboard({
                   />
                   <input
                     aria-label="Adjust monthly payment"
+                    style={{
+                      '--pc':
+                        (valid
+                          ? ((Number(amount) - row.minimum) / Math.max(1, row.closing - row.minimum)) * 100
+                          : 0) + '%',
+                    }}
                     type="range"
                     min={row.minimum}
                     max={row.closing}
@@ -1175,8 +1146,7 @@ export function FreeDashboard({
                     Reset to {money(row.paid)}
                   </button>
                   <p className="finePrint">
-                    Fixed monthly payments at {row.rate}% annual interest. No new spending or fees. This
-                    example isn’t saved.
+                    This assumes fixed monthly payments and no new spending or fees. This example isn’t saved.
                   </p>
                 </section>
                 <section className="pane forecastPanel">
@@ -1200,6 +1170,15 @@ export function FreeDashboard({
                 </section>
               </div>
             )}
+            <div className="statementUsage">
+              {allowanceInfo}
+              {!sample && (
+                <button className="link" onClick={() => review(undefined)}>
+                  <X size={16} />
+                  Close statement
+                </button>
+              )}
+            </div>
           </>
         )}
         <div className="freeFoot">

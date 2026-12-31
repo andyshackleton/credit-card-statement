@@ -1,0 +1,576 @@
+.reportColumns {
+  display: contents;
+}
+.accountPreview.uploadedGrid {
+  min-height: 0;
+  background: none;
+}
+.statementGrid {
+  align-items: start;
+}
+.freeSecondary {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.statementGrid .freeNext {
+  margin: 0;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.statementGrid .freeFigures .spread svg {
+  color: var(--accent);
+  flex: none;
+}
+.statementGrid .freeFigures .statementLines {
+  margin-bottom: 0;
+}
+.statementGrid .freeFigures .statementLines > div:last-child {
+  padding-bottom: 0;
+}
+.statementGrid .freeFigures .rows > div {
+  padding-block: 9px;
+}
+.statementGrid .freeFigures .rows > div:last-child {
+  border: none;
+  font-weight: 550;
+}
+.singlePlanLink,
+.minimumRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-radius: 17px;
+  text-align: left;
+}
+.singlePlanLink {
+  padding: 18px;
+  background: var(--soft);
+  font-weight: 550;
+  color: var(--accent);
+}
+.singlePlanLink svg:last-child {
+  margin-left: auto;
+}
+.singlePlanLink:hover,
+.minimumRow:hover {
+  background: #ede2f5;
+}
+.statementGrid .singleOverview {
+  padding: clamp(20px, 2.6vw, 36px);
+  min-width: 0;
+}
+.singleOverview .metricSelect {
+  margin: 18px 0 20px;
+  max-width: 100%;
+}
+.singleOverview .metricSelect button {
+  flex: 1;
+  min-height: 35px;
+  font-size: 0.95rem;
+}
+.singleTop,
+.singleTop > span,
+.singleMetric > div,
+.shareChart,
+.shareChart dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.singleTop {
+  justify-content: space-between;
+  font-size: 1.06rem;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+}
+.singleTop .miniCard {
+  width: 40px;
+}
+.singleTop > span:last-child {
+  font-size: 0.92rem;
+  font-weight: 430;
+  color: var(--text-secondary);
+  text-align: right;
+}
+.singleMetric p {
+  font-size: 0.94rem;
+}
+.singleMetric > div {
+  margin-top: 1px;
+  flex-wrap: wrap;
+  gap: 6px 13px;
+}
+.singleMetric strong {
+  font: 560 clamp(2.5rem, 4vw, 3.9rem) / 1.12 var(--font-display);
+  letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
+}
+.singleMetric .movement {
+  background: var(--soft);
+  padding: 5px 10px;
+  font-size: 0.89rem;
+  border-radius: 2em;
+  margin-top: 5px;
+}
+.singleMetric .movement.down {
+  background: #eaf6f2;
+}
+.balanceBridge,
+.shareChart {
+  --plot: clamp(112px, 10.5vw, 158px);
+  margin: 24px 0 15px;
+  min-height: calc(var(--plot) + 52px);
+}
+.balanceBridge {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: clamp(0.79rem, 1.1vw, 1rem);
+}
+.balanceBridge button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: end;
+  min-width: 0;
+  gap: 7px;
+  padding: 0;
+  border-radius: 10px;
+  position: relative;
+}
+.balanceBridge button:is(:hover, [aria-pressed='true']) .stepName {
+  background: var(--soft);
+  color: var(--accent);
+}
+.stepPlot {
+  position: relative;
+  width: 100%;
+  height: var(--plot);
+  display: block;
+  background: repeating-linear-gradient(to right, #e9e0ef 0 4px, transparent 4px 8px) 0 100% / 100% 1px
+    no-repeat;
+}
+.stepPlot i {
+  position: absolute;
+  bottom: var(--low);
+  height: calc(var(--high) - var(--low));
+  width: 58%;
+  max-width: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(165deg, #b489d1, #d8c4eb);
+  border-radius: 8px 8px 0 0;
+  z-index: 1;
+}
+.stepPlot b {
+  position: absolute;
+  bottom: calc(var(--high) + 6px);
+  white-space: nowrap;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 1.2;
+  color: var(--foreground);
+  font-weight: 560;
+}
+.stepName {
+  color: var(--text-secondary);
+  padding: 3px 7px;
+  border-radius: 9px;
+  font-weight: 480;
+}
+.balanceBridge button:nth-child(2) i {
+  background: #9454b7;
+  border-radius: 5px;
+}
+.balanceBridge button:nth-child(3) i {
+  background: #372b50;
+  border-radius: 5px;
+}
+.balanceBridge button:last-child i {
+  background: linear-gradient(165deg, #813da3, #633183);
+}
+.balanceBridge button:not(:last-child) .stepPlot:after {
+  position: absolute;
+  bottom: var(--join);
+  left: calc(50% + min(25%, 40px));
+  width: max(50%, 100% - 80px);
+  content: '';
+  border-top: 1px dashed #b69ecb;
+}
+.balanceBridge button[aria-pressed='true'] i {
+  outline: 2px solid #be96d4;
+  outline-offset: 2px;
+}
+.bridgeNote {
+  font-size: 0.96rem;
+  line-height: 1.54;
+  min-height: 3.08em;
+}
+.bridgeNote b {
+  color: var(--foreground);
+}
+.minimumRow {
+  margin-top: 18px;
+  background: #f6f1fa;
+  padding: 14px 17px;
+  gap: 12px;
+  position: relative;
+  line-height: 1.4;
+}
+.minimumRow .minimumIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 13px;
+  background: white;
+  color: var(--accent);
+}
+.minimumRow small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  margin-top: 1px;
+}
+.minimumRow strong {
+  margin-left: auto;
+  font-size: 1.4rem;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.minimumRow > svg {
+  flex: none;
+  color: var(--accent);
+}
+.srPlan {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.shareChart {
+  justify-content: space-evenly;
+  gap: 18px;
+}
+.shareWheel {
+  width: clamp(118px, 41%, 169px);
+  flex: none;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(#783890 var(--share), #e8d8f2 var(--share));
+  border-radius: 50%;
+  position: relative;
+}
+.shareWheel:before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  background: white;
+  border-radius: 50%;
+}
+.shareWheel b {
+  position: relative;
+  font: 560 clamp(1.2rem, 2vw, 1.7rem) var(--font-display);
+  letter-spacing: -0.045em;
+}
+.shareChart dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  min-width: 0;
+}
+.shareChart dt {
+  font-size: 0.93rem;
+  color: var(--text-secondary);
+  gap: 8px;
+}
+.shareChart dt:before {
+  content: '';
+  height: 9px;
+  width: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: #783890;
+}
+.shareChart dl > div + div dt:before {
+  background: #e8d8f2;
+}
+.shareChart dd {
+  font-weight: 560;
+  font-size: 1.18rem;
+  letter-spacing: -0.035em;
+  margin: 2px 0 0 17px;
+  overflow-wrap: anywhere;
+}
+.statementUsage {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.statementUsage .freeMeter {
+  flex: 1 1 70%;
+}
+.statementSub,
+.report .statementSub {
+  font-size: 0.91rem;
+  color: var(--text-secondary);
+}
+.accountPreview .freeDashboard.showingStatement .welcome,
+.report.singleReport .reportTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  flex-direction: row;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.showingStatement .welcome h1,
+.report.singleReport .reportTop h1 {
+  font-size: clamp(2.25rem, 3.6vw, 3.2rem);
+  margin: 0 0 5px;
+}
+.report.singleReport .reportTools {
+  width: auto;
+}
+.report.singleReport {
+  padding-top: 34px;
+}
+.report.singleReport .reportTop {
+  margin: 0 0 22px;
+}
+.report.singleReport .tabs {
+  margin-top: 0;
+}
+.singlePlan {
+  padding: clamp(18px, 3vw, 36px);
+}
+@media (max-width: 990px) {
+  .freeScenario {
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: var(--panel);
+    gap: 0;
+  }
+  .freeScenario .pane {
+    display: contents;
+  }
+  .freeScenario .pane > p:first-of-type {
+    margin: 4px 0 15px;
+    font-size: 0.9rem;
+  }
+  .freeScenario .finePrint {
+    order: 4;
+  }
+  .freeScenario .link {
+    order: 3;
+    align-self: flex-start;
+    margin: 8px 0 0;
+  }
+  .freeScenario input[type='range'] {
+    margin: 6px 0 0;
+  }
+  .freeScenario .forecastPanel > div[aria-live] {
+    padding: 12px 14px;
+    margin-top: 14px;
+    background: var(--soft);
+    border-radius: 15px;
+  }
+  .freeScenario .forecastPanel strong {
+    margin: 0;
+    font-size: 1.75rem;
+  }
+  .freeScenario .forecastPanel p {
+    font-size: 0.86rem;
+  }
+  .freeScenario .forecastPanel .chart {
+    margin: 14px 0 0;
+    padding: 0 0 12px;
+    border-top: none;
+  }
+  .freeScenario .plot {
+    margin-top: 13px;
+  }
+  .freeScenario .plot svg {
+    height: 95px;
+  }
+  .report.singleReport .singlePlan .plan {
+    margin: 0;
+  }
+  .report.singleReport .singlePlan .controls h2 {
+    font-size: 1.32rem;
+  }
+  .report.singleReport .singlePlan .controls :is(.field, .seg, .rangeLabel) {
+    margin-top: 10px;
+  }
+  .report.singleReport .singlePlan .plan {
+    gap: 10px;
+  }
+  .statementGrid {
+    gap: 16px;
+  }
+  .freeSecondary {
+    gap: 16px;
+  }
+  .statementUsage {
+    gap: 14px;
+  }
+  .statementUsage .freeMeter {
+    flex-basis: 100%;
+  }
+  .singleOverview .metricSelect {
+    margin: 15px 0;
+  }
+  .singleOverview .metricSelect button {
+    padding: 6px 2px;
+    min-height: 34px;
+    font-size: 0.84rem;
+  }
+  .shareChart,
+  .balanceBridge {
+    --plot: 98px;
+    margin: 18px 0 12px;
+  }
+  .singleTop {
+    font-size: 0.97rem;
+    gap: 6px;
+  }
+  .singleTop > span:last-child {
+    font-size: 0.84rem;
+  }
+  .singleTop .miniCard {
+    width: 36px;
+    border-radius: 5px;
+  }
+  .singleMetric strong {
+    font-size: 2.38rem;
+  }
+  .singleMetric .movement {
+    font-size: 0.81rem;
+    padding: 4px 7px;
+  }
+  .singleMetric p,
+  .bridgeNote {
+    font-size: 0.88rem;
+  }
+  .minimumRow {
+    font-size: 0.89rem;
+    margin-top: 14px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .minimumRow .minimumIcon {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .minimumRow small {
+    font-size: 0.8rem;
+  }
+  .minimumRow strong {
+    font-size: 1.18rem;
+  }
+  .shareChart dt {
+    font-size: 0.81rem;
+  }
+  .shareChart dd {
+    font-size: 1rem;
+  }
+  .report.singleReport {
+    padding-top: 16px;
+  }
+  .accountPreview .freeDashboard.showingStatement .welcome,
+  .report.singleReport .reportTop {
+    margin: 20px 0 16px;
+  }
+  .report.singleReport .reportTop {
+    margin-top: 0;
+  }
+  .showingStatement .welcome h1,
+  .report.singleReport .reportTop h1 {
+    font-size: clamp(1.8rem, 7.8vw, 2.35rem);
+    margin: 0 0 3px;
+  }
+  .showingStatement .welcome p,
+  .report.singleReport .statementSub {
+    font-size: 0.81rem;
+  }
+  .accountPreview .freeDashboard.showingStatement .welcome .cta {
+    padding-inline: 14px;
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 520px) {
+  .balanceBridge.wideNumbers .stepPlot b {
+    font-size: 0.68rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    width: 100%;
+  }
+  .balanceBridge.wideNumbers {
+    margin-top: 38px;
+  }
+  .balanceBridge {
+    font-size: clamp(0.71rem, 3.22vw, 0.84rem);
+  }
+  .stepName {
+    padding-inline: 4px;
+  }
+  .singleOverview .metricSelect button {
+    min-height: 32px;
+  }
+}
+@media (max-width: 370px) {
+  .statementGrid .singleOverview {
+    padding: 15px;
+  }
+  .minimumRow .minimumIcon {
+    display: none;
+  }
+  .singleTop > span:last-child {
+    font-size: 0.78rem;
+  }
+  .singleTop .miniCard {
+    width: 28px;
+  }
+  .accountPreview .freeDashboard.showingStatement .welcome .cta {
+    font-size: 0.78rem;
+    padding-inline: 11px;
+  }
+  .singleMetric strong {
+    font-size: 2rem;
+  }
+  .shareWheel {
+    width: 42%;
+  }
+  .shareChart {
+    gap: 9px;
+  }
+}
+@media print {
+  .singleOverview .metricSelect,
+  .balanceBridge button,
+  .minimumRow {
+    print-color-adjust: exact;
+  }
+  .singleOverview .metricSelect,
+  .singlePlanLink {
+    display: none;
+  }
+  .statementGrid {
+    display: block;
+  }
+  .singleOverview {
+    break-inside: avoid;
+  }
+}

@@ -31,6 +31,7 @@ import './portfolio.css';
 import { Member, Verify, Consent, ChooseCard, request, nextCard } from './Member';
 import { summarise } from './history.mjs';
 import './member.css';
+import './statement.css';
 const faq = [
   {
     title: 'Is it free?',
