@@ -26,11 +26,13 @@ import Report from './Report';
 import './style.css';
 import './journey.css';
 import './editions.css';
+import Portfolio from './Portfolio';
+import './portfolio.css';
 const faq = [
   {
     title: 'Is it free?',
     content:
-      'Free lets you check as many statements as you like, one at a time. Both My Progress and My Plan are included. Plus adds monthly history, saved scenarios and multi-card comparisons. Pricing is proposed and the preview is free.',
+      'We’re testing three different statement checks per verified email each calendar month. Check one at a time, including different cards. Reopening a checked statement is free. The demo simulates verification and limits. The local PDF checker is still unrestricted during testing.',
   },
   {
     title: 'Where do I find my statement?',
@@ -50,7 +52,7 @@ const faq = [
   {
     title: 'How do I return next month?',
     content:
-      'In Plus, save a password-protected history file for each card. Next month, open the new PDF and load the file for that card. Save an updated copy each time. We can’t recover a lost password or file.',
+      'The Plus demo shows how you could return to your three cards and add a new month. It uses fictional data and resets on refresh. For your own PDFs, only the local checker is available. You can still export an encrypted history file and load it alongside your latest PDF.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -84,6 +86,10 @@ export default function App() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(''),
     [drag, setDrag] = useState(false);
+  const [entry, setEntry] = useState('');
+  function walkthrough(which) {
+    window.location.hash = which;
+  }
   const [plus, setPlus] = useState(false);
   const [reportPlus, setReportPlus] = useState(false);
   function switchTier(next, tab = view) {
@@ -132,7 +138,7 @@ export default function App() {
   function go(next, id) {
     setModal('');
     setPage(next);
-    if (next === 'home') setData(null);
+    if (next === 'home' || next === 'account') setData(null);
     requestAnimationFrame(() => {
       const dest = id && document.getElementById(id);
       if (dest) {
@@ -201,7 +207,13 @@ export default function App() {
   useEffect(() => {
     function followLink() {
       const hash = location.hash.slice(1);
-      if (hash === 'free' || hash === 'plus') switchTier(hash === 'plus', 'progress');
+      if (['plus', 'plus-plan', 'start'].includes(hash)) {
+        setEntry(hash);
+        go('account');
+        return;
+      }
+      if (!hash || hash === 'home') go('home');
+      if (hash === 'free' || hash === 'compare') switchTier(false, 'progress');
       if (hash === 'plan' || hash === 'repayments') switchTier(true, 'plan');
       if (hash === 'progress') switchTier(true, 'progress');
       if (hash === 'examples') sample();
@@ -218,13 +230,13 @@ export default function App() {
   const primary = (
     <Button className="cta" size="lg" onClick={choose}>
       <FolderOpen size={19} />
-      Check my PDF for free
+      Check my PDF
     </Button>
   );
   const sampleBtn = (
-    <Button size="lg" variant="secondary" className="alt" onClick={() => switchTier(false, 'progress')}>
+    <Button size="lg" variant="secondary" className="alt" onClick={() => walkthrough('start')}>
       <ChartSpline size={18} />
-      Free vs Plus
+      Try Free demo
     </Button>
   );
   return (
@@ -243,194 +255,209 @@ export default function App() {
           parse(selected);
         }}
       />
-      <header className="wrap top">
-        <Logo onClick={() => go('home')} />
-        {home ? (
-          <>
-            <nav aria-label="Main">
-              {links.map(([name, Icon, click]) => (
-                <button key={name} onClick={click}>
-                  <Icon size={17} />
-                  {name}
-                </button>
-              ))}
-            </nav>
-            <Button className="cta compact desktop" onClick={choose}>
-              Check my statement
-            </Button>
-            <button className="mobileHow" onClick={how}>
-              How it works
-            </button>
-          </>
-        ) : (
-          <div className="reportNav">
-            <Button className="alt compact" variant="secondary" onClick={() => go('home')}>
-              <X size={17} />
-              Close report
-            </Button>
-          </div>
-        )}
-      </header>
-      {home ? (
-        <>
-          <main id="main" tabIndex={-1}>
-            <section
-              id="demo"
-              className={'hero wrap' + (drag ? ' dragging' : '')}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDrag(true);
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDrag(false);
-                destination.current = 'overview';
-                parse(e.dataTransfer.files[0]);
-              }}
-            >
-              <div className="copy">
-                <div className="eyebrow">
-                  <WalletCards />
-                  UK credit card statements
-                </div>
-                <h1>
-                  Understand your
-                  <br />
-                  credit card <em>spending.</em>
-                </h1>
-                <p>
-                  See why your balance changed and what you paid in interest. Explore different payments for
-                  free, or track your progress month by month with Plus.
-                </p>
-                <div className="actions">
-                  {primary}
-                  {sampleBtn}
-                </div>
-                <div className="trust">
-                  <button className="privacy" onClick={() => setModal('privacy')}>
-                    <LockKeyhole size={16} />
-                    Your PDF stays on your device
-                  </button>
-                  <button className="find" onClick={how}>
-                    Find my PDF
-                  </button>
-                </div>
-              </div>
-              <Illustration open={() => switchTier(true, 'progress')} />
-            </section>
-            <section className="repay" id="repayments" tabIndex={-1}>
-              <div className="wrap">
-                <Journey
-                  view={view}
-                  jump={jump}
-                  model={model}
-                  update={setModel}
-                  report={() => sample()}
-                  plus={plus}
-                  switchTier={switchTier}
-                  cards={() => sample('cards')}
-                  choose={() => choose(plus ? 'plus' : 'overview')}
-                />
-              </div>
-            </section>
-            <section className="questions wrap" id="faq" tabIndex={-1}>
-              <div>
-                <div className="eyebrow">
-                  <HelpCircle />
-                  Help
-                </div>
-                <h2>Common questions</h2>
-                <button className="link booklink" onClick={guides}>
-                  <BookOpen size={18} />
-                  Browse guides &amp; tools
-                </button>
-                <p>
-                  Struggling with payments?{' '}
-                  <a href="https://www.gov.uk/debt-advice" target="_blank" rel="noreferrer">
-                    Find free debt advice on GOV.UK
-                  </a>
-                  .
-                </p>
-              </div>
-              <Accordion items={faq} size="lg" defaultOpen={-1} />
-            </section>
-          </main>
-          <MobileNav
-            current={
-              modal === 'guides' || section === 'faq' ? 'guides' : section === 'repayments' ? view : section
-            }
-            items={[
-              ['Home', Home, () => go('home'), 'start'],
-              ['My Progress', ChartSpline, progress, 'progress'],
-              ['My Plan', CalendarDays, repay, 'plan'],
-              ['Guides', BookOpen, guides, 'guides'],
-            ]}
-            groups={[
-              [
-                'Statement',
-                [
-                  ['Home', Home, () => go('home')],
-                  ['Choose statement PDF', FolderOpen, choose],
-                  ['Compare Free and Plus', WalletCards, () => go('home', 'repayments')],
-                  ['December sample report', FileText, () => sample()],
-                ],
-              ],
-              [
-                'Repayments',
-                [
-                  ['My Progress · Sample', ChartSpline, progress],
-                  ['My Plan · Sample', CalendarDays, repay],
-                  ['Compare monthly payments', ChartSpline, () => choose('repayments')],
-                  ['Multiple cards · Plus preview', WalletCards, () => choose('cards')],
-                ],
-              ],
-              [
-                'Help',
-                [
-                  ['How it works', FileSearch, how],
-                  ['Guides & tools', BookOpen, guides],
-                  ['Common questions', HelpCircle, help],
-                  ['Privacy', LockKeyhole, () => setModal('privacy')],
-                ],
-              ],
-            ]}
-          />
-          <footer className="wrap siteFooter">
-            <div className="footerGrid">
-              <div className="footerStart">
-                <Logo onClick={() => go('home')} />
-                <button onClick={how}>How it works</button>
-                <button onClick={progress}>My Progress · Sample</button>
-                <button onClick={repay}>My Plan · Sample</button>
-                <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
-                <button onClick={() => go('home', 'repayments')}>Free &amp; Plus</button>
-                <button onClick={() => sample('cards')}>Two-card sample · Plus</button>
-              </div>
-              <GuideGroups />
-            </div>
-            <div className="footerBase">
-              <span>© Statement Check</span>
-              <button onClick={help}>Common questions</button>
-              <button onClick={() => setModal('privacy')}>Privacy</button>
-              <a href="mailto:hello@creditcardstatement.co.uk">Contact</a>
-              <button onClick={() => go('home')}>Back to top ↑</button>
-            </div>
-          </footer>
-        </>
+      {page === 'account' ? (
+        <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
       ) : (
-        <Report
-          initialPlus={reportPlus}
-          explorePlus={() => switchTier(true, 'progress')}
-          key={data.comparison?.textHash ?? 'example'}
-          data={data}
-          page={page}
-          navigate={go}
-          choose={choose}
-          guides={guides}
-        />
+        <>
+          <header className="wrap top">
+            <Logo onClick={() => go('home')} />
+            {home ? (
+              <>
+                <nav aria-label="Main">
+                  {links.map(([name, Icon, click]) => (
+                    <button key={name} onClick={click}>
+                      <Icon size={17} />
+                      {name}
+                    </button>
+                  ))}
+                </nav>
+                <Button className="cta compact desktop" onClick={() => walkthrough('plus')}>
+                  View Plus demo
+                </Button>
+                <button className="mobileHow" onClick={() => walkthrough('plus')}>
+                  Plus demo
+                </button>
+              </>
+            ) : (
+              <div className="reportNav">
+                <Button className="alt compact" variant="secondary" onClick={() => go('home')}>
+                  <X size={17} />
+                  Close report
+                </Button>
+              </div>
+            )}
+          </header>
+          {home ? (
+            <>
+              <main id="main" tabIndex={-1}>
+                <section
+                  id="demo"
+                  className={'hero wrap' + (drag ? ' dragging' : '')}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDrag(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDrag(false);
+                    destination.current = 'overview';
+                    parse(e.dataTransfer.files[0]);
+                  }}
+                >
+                  <div className="copy">
+                    <div className="eyebrow">
+                      <WalletCards />
+                      UK credit card statements
+                    </div>
+                    <h1>
+                      Understand your
+                      <br />
+                      credit card <em>spending.</em>
+                    </h1>
+                    <p>
+                      See why your balance changed and what you paid in interest. Explore different payments
+                      for free, or track your progress month by month with Plus.
+                    </p>
+                    <div className="actions">
+                      {primary}
+                      {sampleBtn}
+                    </div>
+                    <div className="trust">
+                      <button className="privacy" onClick={() => setModal('privacy')}>
+                        <LockKeyhole size={16} />
+                        Your PDF stays on your device
+                      </button>
+                      <button className="find" onClick={how}>
+                        Find my PDF
+                      </button>
+                    </div>
+                  </div>
+                  <Illustration open={() => walkthrough('plus')} />
+                </section>
+                <section className="repay" id="repayments" tabIndex={-1}>
+                  <div className="wrap">
+                    <Journey
+                      view={view}
+                      jump={jump}
+                      model={model}
+                      update={setModel}
+                      report={() => sample()}
+                      plus={plus}
+                      switchTier={switchTier}
+                      preview={() => walkthrough(plus ? 'plus' : 'start')}
+                      cards={() => sample('cards')}
+                      choose={() => choose(plus ? 'plus' : 'overview')}
+                    />
+                  </div>
+                </section>
+                <section className="questions wrap" id="faq" tabIndex={-1}>
+                  <div>
+                    <div className="eyebrow">
+                      <HelpCircle />
+                      Help
+                    </div>
+                    <h2>Common questions</h2>
+                    <button className="link booklink" onClick={guides}>
+                      <BookOpen size={18} />
+                      Browse guides &amp; tools
+                    </button>
+                    <p>
+                      Struggling with payments?{' '}
+                      <a href="https://www.gov.uk/debt-advice" target="_blank" rel="noreferrer">
+                        Find free debt advice on GOV.UK
+                      </a>
+                      .
+                    </p>
+                  </div>
+                  <Accordion items={faq} size="lg" defaultOpen={-1} />
+                </section>
+              </main>
+              <MobileNav
+                current={
+                  modal === 'guides' || section === 'faq'
+                    ? 'guides'
+                    : section === 'repayments'
+                      ? view
+                      : section
+                }
+                items={[
+                  ['Home', Home, () => go('home'), 'start'],
+                  ['My Progress', ChartSpline, progress, 'progress'],
+                  ['My Plan', CalendarDays, repay, 'plan'],
+                  ['Guides', BookOpen, guides, 'guides'],
+                ]}
+                groups={[
+                  [
+                    'Statement',
+                    [
+                      ['Home', Home, () => go('home')],
+                      ['Plus dashboard demo', ChartSpline, () => walkthrough('plus')],
+                      ['Try Free demo', FileText, () => walkthrough('start')],
+                      ['Choose statement PDF', FolderOpen, choose],
+                      ['Compare Free and Plus', WalletCards, () => go('home', 'repayments')],
+                      ['December sample report', FileText, () => sample()],
+                    ],
+                  ],
+                  [
+                    'Repayments',
+                    [
+                      ['My Progress · Sample', ChartSpline, progress],
+                      ['My Plan · Sample', CalendarDays, repay],
+                      ['Compare monthly payments', ChartSpline, () => choose('repayments')],
+                      ['Multiple cards · Plus preview', WalletCards, () => choose('cards')],
+                    ],
+                  ],
+                  [
+                    'Help',
+                    [
+                      ['How it works', FileSearch, how],
+                      ['Guides & tools', BookOpen, guides],
+                      ['Common questions', HelpCircle, help],
+                      ['Privacy', LockKeyhole, () => setModal('privacy')],
+                    ],
+                  ],
+                ]}
+              />
+              <footer className="wrap siteFooter">
+                <div className="footerGrid">
+                  <div className="footerStart">
+                    <Logo onClick={() => go('home')} />
+                    <button onClick={how}>How it works</button>
+                    <button onClick={() => walkthrough('plus')}>Plus dashboard demo</button>
+                    <button onClick={() => walkthrough('start')}>Free sign-in demo</button>
+                    <button onClick={progress}>My Progress · Sample</button>
+                    <button onClick={repay}>My Plan · Sample</button>
+                    <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
+                    <button onClick={() => go('home', 'repayments')}>Free &amp; Plus</button>
+                    <button onClick={() => sample('cards')}>Two-card sample · Plus</button>
+                  </div>
+                  <GuideGroups />
+                </div>
+                <div className="footerBase">
+                  <span>© Statement Check</span>
+                  <button onClick={help}>Common questions</button>
+                  <button onClick={() => setModal('privacy')}>Privacy</button>
+                  <a href="mailto:hello@creditcardstatement.co.uk">Contact</a>
+                  <button onClick={() => go('home')}>Back to top ↑</button>
+                </div>
+              </footer>
+            </>
+          ) : (
+            <Report
+              initialPlus={reportPlus}
+              explorePlus={() => switchTier(true, 'progress')}
+              key={data.comparison?.textHash ?? 'example'}
+              data={data}
+              page={page}
+              navigate={go}
+              choose={choose}
+              guides={guides}
+            />
+          )}
+        </>
       )}
       <dialog
         ref={dialog}

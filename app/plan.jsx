@@ -14,7 +14,7 @@ export const gbp = (v, fixed = false) =>
         maximumFractionDigits: 2,
       });
 const months = (n) => n + ' month' + (n === 1 ? '' : 's');
-export function Chart({ a, b, base, pay }) {
+export function Chart({ a, b, base, pay, compare = base !== pay, scenario = false }) {
   const end = Math.max(a.months, b.months);
   const line = (d) =>
     d.balances
@@ -22,9 +22,19 @@ export function Chart({ a, b, base, pay }) {
       .join(' ');
   return (
     <div className="chart">
-      <div className={base === pay ? 'legend singleLine' : 'legend'}>
-        {base !== pay && <span>{gbp(base)} a month</span>}
-        <span>{gbp(pay)} a month</span>
+      <div className={!compare ? 'legend singleLine' : 'legend'}>
+        {compare && (
+          <span>
+            {scenario ? 'Saved · ' : ''}
+            {gbp(base)}
+            {scenario ? '' : ' a month'}
+          </span>
+        )}
+        <span>
+          {scenario ? (compare ? 'New · ' : 'Saved · ') : ''}
+          {gbp(pay)}
+          {scenario ? ' initially' : ' a month'}
+        </span>
       </div>
       <div className="plot">
         <span>{gbp(b.balances[0])}</span>
@@ -32,10 +42,13 @@ export function Chart({ a, b, base, pay }) {
         <svg
           role="img"
           aria-label={
-            gbp(pay) +
-            ' a month clears the balance in ' +
+            (scenario ? 'Combined balances reach zero in ' : gbp(pay) + ' a month clears the balance in ') +
             months(b.months) +
-            (base === pay ? '' : ' compared with ' + months(a.months) + ' at ' + gbp(base))
+            (compare
+              ? ' compared with ' +
+                months(a.months) +
+                (scenario ? ' in the saved scenario' : ' at ' + gbp(base))
+              : '')
           }
           preserveAspectRatio="none"
           viewBox="0 0 420 160"

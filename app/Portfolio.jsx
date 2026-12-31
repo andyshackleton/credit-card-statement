@@ -1,0 +1,1136 @@
+import { useState, useEffect, useRef } from 'react';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  ChartSpline,
+  CalendarDays,
+  Plus,
+  FileText,
+  WalletCards,
+  LockKeyhole,
+  Check,
+  Mail,
+  UserRound,
+  X,
+  LogOut,
+  RotateCcw,
+} from 'lucide-react';
+import { Button } from './arc/button/button';
+import { Input } from './arc/input/input';
+import { MobileNav } from './MobileNav';
+import { Chart, gbp } from './plan';
+import {
+  months,
+  label,
+  cards,
+  combined,
+  names,
+  simulate,
+  defaultPlan,
+  allowance,
+  availableMonth,
+  useCheck,
+} from './portfolio.mjs';
+
+const date = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const money = (n) => gbp(Math.round(n * 100) / 100);
+const sum = (list) => list.reduce((a, b) => a + Number(b), 0);
+const short = (i) => months[i].slice(0, 3);
+const metrics = [
+  ['closing', 'Balance'],
+  ['spent', 'Spending'],
+  ['charges', 'Interest'],
+];
+
+function CardIcon({ id }) {
+  return (
+    <span aria-hidden="true" className={'miniCard tone' + id}>
+      <i />
+    </span>
+  );
+}
+function Change({ amount }) {
+  const Icon = amount > 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={'movement ' + (amount < 0 ? 'down' : '')}>
+      {amount !== 0 && <Icon size={16} />}
+      {amount === 0 ? 'Unchanged' : money(Math.abs(amount)) + (amount < 0 ? ' lower' : ' higher')}
+    </span>
+  );
+}
+function StatementRows({ row }) {
+  return (
+    <dl className="statementLines">
+      {[
+        ['Opening balance', money(row.opening)],
+        ['Spending after refunds', '+' + gbp(row.spent, true)],
+        ['Interest', '+' + gbp(row.charges, true)],
+        ['Payments', '−' + money(row.paid)],
+        ['Closing balance', money(row.closing)],
+      ].map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+function Due({ row }) {
+  return (
+    <p className="dueLine">
+      <CalendarDays size={17} />
+      Minimum of {money(row.minimum)} due {date(row.due)}
+    </p>
+  );
+}
+function Trend({ series, metric, selected, select }) {
+  const values = series.map((r) => r[metric]);
+  const lo = Math.min(...values),
+    hi = Math.max(...values),
+    range = Math.max(1, hi - lo);
+  const x = (i) => (100 * i) / (series.length - 1),
+    y = (i) => 12 + ((hi - values[i]) * 68) / range;
+  const path = values.map((_, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(i)).join(' ');
+  return (
+    <div className="portfolioPlot" role="group" aria-label="Select statement month">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="chartTint" x2="0" y2="1">
+            <stop stopColor="#ad76d0" stopOpacity=".4" />
+            <stop offset="1" stopColor="#d6b6eb" stopOpacity=".06" />
+          </linearGradient>
+        </defs>
+        {[12, 35, 57, 80].map((n) => (
+          <path
+            key={n}
+            d={'M0 ' + n + 'H100'}
+            stroke="#e9e3ef"
+            strokeDasharray="4 5"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        <path d={path + 'V100H0Z'} fill="url(#chartTint)" />
+        <path
+          d={path}
+          stroke="var(--accent)"
+          style={{ strokeWidth: 3 }}
+          fill="none"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {values.map((value, i) => (
+        <button
+          key={i}
+          aria-pressed={selected === i}
+          aria-label={label(i) + ' ' + money(value)}
+          onClick={() => select(i)}
+          style={{ left: x(i) + '%', width: 100 / (values.length - 1) + '%', '--point': y(i) + '%' }}
+        >
+          <i />
+          <span>{short(i)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, showPlan, plan }) {
+  const [metric, setMetric] = useState('closing');
+  const complete = availableMonth(imported, -1);
+  const end = availableMonth(imported, focus);
+  const index = Math.min(month, end);
+  const series = Array.from({ length: end + 1 }, (_, i) => (focus < 0 ? combined(i) : cards[focus][i]));
+  const row = series[index],
+    prev = series[index - 1];
+  const amount = metric === 'closing' ? row.closing - row.opening : prev ? row[metric] - prev[metric] : null;
+  const cardView = focus !== -1;
+  const currentPlan = simulate(
+    cards.map((c) => c[complete]),
+    plan.amounts,
+    complete,
+  );
+  function changeCard(id) {
+    setFocus(id);
+    setMonth(availableMonth(imported, id, index));
+  }
+  return (
+    <>
+      {imported.length > 0 && imported.length < 3 && (
+        <div className="pending">
+          <span>
+            January · {imported.length} of 3 added. Combined figures stay in December until all three arrive.
+          </span>
+          <button className="link" onClick={() => open('add')}>
+            Add next statement <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
+      <div className="accountGrid">
+        <section className="pane overviewPane">
+          <div className="plotTop">
+            <button className="scope" onClick={() => open('filter')}>
+              <WalletCards size={18} />
+              {cardView ? aliases[focus] : 'All cards'}
+              <ChevronDown size={16} />
+            </button>
+            <div className="metricSelect" role="group" aria-label="Chart metric">
+              {metrics.map(([key, title]) => (
+                <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>
+                  {title}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div aria-live="polite" className="chartAmount">
+            <p>
+              {label(index)} ·{' '}
+              {metric === 'closing'
+                ? 'Closing balance'
+                : metric === 'spent'
+                  ? 'Spending after refunds'
+                  : 'Interest charged'}
+            </p>
+            <strong>{money(row[metric])}</strong>
+            <div>
+              {amount != null ? (
+                <>
+                  <Change amount={amount} />
+                  <span>{prev ? 'since ' + months[index - 1] : 'since the start of July'}</span>
+                </>
+              ) : (
+                <span>First statement in this history</span>
+              )}
+            </div>
+          </div>
+          <Trend series={series} metric={metric} selected={index} select={setMonth} />
+        </section>
+        <section className="pane cardList">
+          <div className="spread">
+            <h2>Your cards</h2>
+            <button className="link" onClick={() => changeCard(-1)}>
+              All cards
+            </button>
+          </div>
+          <p>{label(index)} · Select a card to explore</p>
+          {aliases.map((name, i) => {
+            const r = cards[i][index];
+            const available = index < 6 || imported.includes(i);
+            return (
+              <button
+                className="cardLine"
+                key={i}
+                aria-pressed={focus === i}
+                onClick={() => (available ? changeCard(focus === i ? -1 : i) : open('add'))}
+              >
+                <CardIcon id={i} />
+                <span>
+                  {name}
+                  <small>
+                    {available
+                      ? index === 5 && imported.includes(i)
+                        ? 'January added'
+                        : r.rate + '% annual rate'
+                      : 'Awaiting statement'}
+                  </small>
+                </span>
+                <span>
+                  {available ? (
+                    <>
+                      {money(r.closing)}
+                      <small>
+                        <Change amount={r.closing - r.opening} />
+                      </small>
+                    </>
+                  ) : (
+                    'Add'
+                  )}
+                </span>
+              </button>
+            );
+          })}
+          <button className="link browseLedger" onClick={() => open('list')}>
+            <FileText size={17} />
+            View all {18 + imported.length} statements
+            <ArrowRight size={17} />
+          </button>
+        </section>
+      </div>
+      <div className="accountGrid lowerGrid">
+        <section className="pane">
+          <div className="spread">
+            <h2>{months[index]} at a glance</h2>
+            <button className="link" onClick={() => open('detail')}>
+              Breakdown <ChevronRight size={16} />
+            </button>
+          </div>
+          <div className="totals">
+            {[
+              ['Payments', row.paid],
+              ['Net spending', row.spent],
+              ['Interest', row.charges],
+            ].map(([title, n]) => (
+              <div key={title}>
+                <p>{title}</p>
+                <strong>{money(n)}</strong>
+              </div>
+            ))}
+          </div>
+          {cardView ? (
+            <Due row={row} />
+          ) : (
+            <p className="summaryLine">
+              {index === 5 ? (
+                <>
+                  {aliases[0]} rose by £250. The other two balances fell by £500 combined, bringing your total
+                  down by £250.
+                </>
+              ) : (
+                <>
+                  Across all cards, the balance is {money(Math.abs(row.closing - combined(0).opening))} lower
+                  than at the start of July.
+                </>
+              )}
+            </p>
+          )}
+        </section>
+        <section className="pane planShortcut">
+          <div className="spread">
+            <h2>My Plan</h2>
+            <CalendarDays size={21} />
+          </div>
+          <p>All cards · {months[complete]} balances</p>
+          <strong>{currentPlan.finish}</strong>
+          <p>Estimated finish at {money(sum(plan.amounts))} a month initially.</p>
+          <button className="link" onClick={showPlan}>
+            Explore my plan <ArrowRight size={16} />
+          </button>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Scenario({ plan, changePlan, aliases, complete }) {
+  const [draft, edit] = useState(plan.amounts.map(String)),
+    [target, setTarget] = useState(plan.target),
+    [notice, setNotice] = useState('');
+  const rows = cards.map((c) => c[complete]);
+  const amounts = draft.map(Number);
+  const valid = draft.map(
+    (v, i) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) >= rows[i].minimum && Number(v) <= rows[i].closing,
+  );
+  const base = simulate(rows, plan.amounts, complete);
+  const result = valid.every(Boolean) && simulate(rows, amounts, complete);
+  const changed = amounts.some((n, i) => n !== plan.amounts[i]) || target !== plan.target;
+  const [year, m] = target.split('-').map(Number);
+  const diff = result ? result.finishIndex - (year * 12 + m - 1) : 0;
+  const cadence = sum(amounts);
+  return (
+    <div className="accountGrid planGrid">
+      <section className="pane scenarioControls">
+        <h2>Monthly payments</h2>
+        <p>Enter an amount for each card to compare it with your saved example.</p>
+        {rows.map((r, i) => (
+          <div className="scenarioRow" key={i}>
+            <CardIcon id={i} />
+            <label htmlFor={'pay' + i}>
+              {aliases[i]}
+              <small>
+                {money(r.closing)} · {r.rate}% a year
+              </small>
+            </label>
+            <div>
+              <span>£</span>
+              <Input
+                inputMode="decimal"
+                id={'pay' + i}
+                value={draft[i]}
+                aria-invalid={!valid[i]}
+                onChange={(e) => {
+                  edit(draft.map((v, j) => (j === i ? e.target.value : v)));
+                  setNotice('');
+                }}
+              />
+            </div>
+            {!valid[i] && (
+              <p role="alert">
+                Enter {gbp(r.minimum)} to {gbp(r.closing)} with up to two decimal places.
+              </p>
+            )}
+          </div>
+        ))}
+        <div className="spread paySum">
+          <span>Starting monthly total</span>
+          <strong>{result ? money(cadence) : '—'}</strong>
+        </div>
+        <label className="spread goalLabel">
+          My target
+          <select
+            value={target}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setNotice('');
+            }}
+          >
+            {Array.from({ length: 24 }, (_, i) => {
+              const d = new Date(2027, i, 1);
+              return (
+                <option key={i} value={d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')}>
+                  {d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      </section>
+      <section className="pane forecastPanel">
+        <p>Estimated finish · All three cards</p>
+        {result ? (
+          <>
+            <div aria-live="polite">
+              <strong>{result.finish}</strong>
+              <p>
+                {diff === 0
+                  ? 'Matches your target'
+                  : Math.abs(diff) +
+                    ' month' +
+                    (Math.abs(diff) === 1 ? '' : 's') +
+                    (diff > 0 ? ' after' : ' before') +
+                    ' your target'}{' '}
+                · {gbp(result.interest, true)} interest
+              </p>
+            </div>
+            <Chart
+              a={base}
+              b={result}
+              base={sum(plan.amounts)}
+              pay={cadence}
+              compare={amounts.some((n, i) => n !== plan.amounts[i])}
+              scenario
+            />
+            <p>
+              {changed
+                ? 'Saved example finishes in ' +
+                  base.finish +
+                  ' with ' +
+                  gbp(base.interest, true) +
+                  ' interest.'
+                : 'This is your saved example.'}
+            </p>
+            <div className="scenarioActions">
+              <Button
+                className="cta compact"
+                disabled={!changed}
+                onClick={() => {
+                  changePlan({ amounts, target });
+                  setNotice('Saved for this preview.');
+                }}
+              >
+                Save scenario
+              </Button>
+              <button
+                className="link"
+                disabled={!changed}
+                onClick={() => {
+                  edit(plan.amounts.map(String));
+                  setTarget(plan.target);
+                  setNotice('');
+                }}
+              >
+                Undo edits
+              </button>
+            </div>
+          </>
+        ) : (
+          <p>Check the amounts to see the estimate.</p>
+        )}
+        <p role="status">{notice}</p>
+      </section>
+      <p className="explainPlan">
+        Starting with {label(complete)} balances, payments begin the following month. Each amount stays fixed
+        until that card clears, then stops. The estimate assumes fixed annual rates, monthly interest and no
+        new purchases or fees. Actual payments and interest can vary.
+      </p>
+    </div>
+  );
+}
+
+function Popup({ title, close, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      className="accountDialog"
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+      aria-labelledby="dialogTitle"
+    >
+      <div>
+        <div className="spread">
+          <h2 id="dialogTitle">{title}</h2>
+          <button aria-label="Close" className="closeAccount" onClick={close}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function EditProfile({ aliases, who, apply }) {
+  const [draft, setDraft] = useState([who, ...aliases]);
+  const valid =
+    draft.every((value) => value.trim()) &&
+    new Set(draft.slice(1).map((s) => s.trim().toLowerCase())).size === 3;
+  return (
+    <form
+      className="editProfile"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) apply(draft.map((s) => s.trim()));
+      }}
+    >
+      <p>Use nicknames only. These changes last until you leave the demo.</p>
+      {['Display name', 'First card', 'Second card', 'Third card'].map((label, i) => (
+        <Input
+          key={i}
+          label={label}
+          maxLength={20}
+          value={draft[i]}
+          onChange={(e) => setDraft(draft.map((v, j) => (i === j ? e.target.value : v)))}
+        />
+      ))}
+      {!valid && <p>Enter a name and three different card nicknames.</p>}
+      <Button type="submit" className="cta compact" disabled={!valid}>
+        Save names
+      </Button>
+    </form>
+  );
+}
+function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
+  const { aliases, who, imported, plan } = model;
+  const complete = availableMonth(imported, -1);
+  const [view, setView] = useState(startPlan ? 'plan' : 'progress');
+  const [month, setMonth] = useState(complete),
+    [focus, setFocus] = useState(-1);
+  const [popup, open] = useState(''),
+    [pending, pick] = useState(0),
+    [status, notify] = useState('');
+  function close() {
+    open('');
+  }
+  function update(changes) {
+    setModel((prev) => ({ ...prev, ...changes }));
+  }
+  function show(next) {
+    close();
+    setView(next);
+    notify('');
+    window.scrollTo(0, 0);
+  }
+  function selectCard(i, m) {
+    setFocus(i);
+    setMonth(m);
+    show('progress');
+  }
+  const selectMonth = (i) => {
+    setMonth(i);
+    notify('');
+  };
+  const add = () => open('add'),
+    account = () => open('account');
+  const progress = () => show('progress'),
+    forecast = () => show('plan');
+  const tabs = [
+    ['My Progress', ChartSpline, progress, 'progress'],
+    ['My Plan', CalendarDays, forecast, 'plan'],
+  ];
+  const current = focus < 0 ? combined(month) : cards[focus][month];
+  const detailName = focus < 0 ? 'All cards' : aliases[focus];
+  function confirm() {
+    if (imported.includes(pending)) return;
+    const next = [...imported, pending];
+    update({ imported: next });
+    selectCard(next.length === 3 ? -1 : pending, 6);
+    notify(
+      aliases[pending] +
+        ' added for January.' +
+        (next.length === 3 ? ' All three balances are now up to date.' : ''),
+    );
+  }
+  return (
+    <>
+      <header className="wrap appHead">
+        <Brand exit={exit} />
+        <nav aria-label="Plus sections">
+          {tabs.map(([name, Icon, action, id]) => (
+            <button key={name} aria-current={view === id ? 'page' : undefined} onClick={action}>
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <button className="accountMenu" onClick={account} aria-label="My account">
+          <span>Plus preview</span>
+          <b>{who.slice(0, 1).toUpperCase()}</b>
+          <ChevronDown size={15} />
+        </button>
+      </header>
+      <main className="wrap workspace">
+        <div className="welcome">
+          <div>
+            <h1>
+              {view === 'progress' ? (
+                <>
+                  Welcome back, <em>{who}.</em>
+                </>
+              ) : (
+                'My Plan'
+              )}
+            </h1>
+            <p>
+              {view === 'progress'
+                ? '3 cards · ' +
+                  (18 + imported.length) +
+                  ' sample statements · ' +
+                  (imported.length ? 'Jul 2026 – Jan 2027' : 'Jul – Dec 2026')
+                : 'Compare the effects of different payments across all three cards.'}
+            </p>
+          </div>
+          <Button className="cta compact" onClick={imported.length === 3 ? () => open('list') : add}>
+            {imported.length === 3 ? <FileText size={18} /> : <Plus size={18} />}
+            {imported.length === 3 ? 'All statements' : 'Add statement'}
+          </Button>
+        </div>
+        {status && (
+          <p role="status" className="accountNotice">
+            <Check size={17} />
+            {status}
+          </p>
+        )}
+        {view === 'progress' ? (
+          <Progress
+            {...{ focus, setFocus, month, aliases, imported, open, plan }}
+            setMonth={selectMonth}
+            showPlan={forecast}
+          />
+        ) : (
+          <>
+            {imported.length > 0 && imported.length < 3 && (
+              <p className="pending">
+                January is incomplete. This comparison uses December’s balances for all three cards.
+              </p>
+            )}
+            <Scenario {...{ aliases, plan, complete }} changePlan={(plan) => update({ plan })} />
+          </>
+        )}
+        <div className="demoFoot">
+          <span>
+            <LockKeyhole size={15} />
+            Fictional data · Changes reset on refresh
+          </span>
+          <button onClick={goFree}>Try Free</button>
+          <button onClick={exit}>Exit preview</button>
+        </div>
+      </main>
+      <MobileNav
+        current={view}
+        items={[...tabs, ['Add', Plus, add, 'add'], ['Account', UserRound, account, 'account']]}
+        groups={[
+          [
+            'Your cards',
+            [
+              ['All statements', FileText, () => open('list')],
+              ['Add statement', Plus, add],
+              ['My account', UserRound, account],
+            ],
+          ],
+          [
+            'Preview',
+            [
+              ['Try Free', WalletCards, goFree],
+              ['Exit preview', LogOut, exit],
+            ],
+          ],
+        ]}
+      />
+      {popup === 'filter' && (
+        <Popup title="Show progress for" close={close}>
+          {['All cards', ...aliases].map((name, i) => (
+            <button
+              key={i}
+              className="dialogItem"
+              onClick={() => selectCard(i - 1, availableMonth(imported, i - 1, month))}
+            >
+              {i === 0 ? <WalletCards /> : <CardIcon id={i - 1} />}
+              {name}
+              {i - 1 === focus ? <Check /> : <ChevronRight />}
+            </button>
+          ))}
+        </Popup>
+      )}
+      {popup === 'detail' && (
+        <Popup title={label(month)} close={close}>
+          <p>{detailName}</p>
+          <StatementRows row={current} />
+          {focus >= 0 ? (
+            <Due row={current} />
+          ) : (
+            aliases.map((name, i) => (
+              <button
+                className="dialogItem"
+                key={i}
+                onClick={() => {
+                  setFocus(i);
+                  open('single');
+                }}
+              >
+                <CardIcon id={i} />
+                {name}
+                <b>{money(cards[i][month].closing)}</b>
+                <ChevronRight size={16} />
+              </button>
+            ))
+          )}
+        </Popup>
+      )}
+      {popup === 'single' && (
+        <Popup title={detailName} close={close}>
+          <p>{label(month)}</p>
+          <StatementRows row={current} />
+          <Due row={current} />
+          <button
+            className="link"
+            onClick={() => {
+              setFocus(-1);
+              open('detail');
+            }}
+          >
+            Back to all cards
+          </button>
+        </Popup>
+      )}
+      {popup === 'list' && (
+        <Popup title="Your statements" close={close}>
+          <p>Select a statement to see its figures.</p>
+          <div className="ledger">
+            {months
+              .map((name, m) => [m, name])
+              .reverse()
+              .map(([m, name]) =>
+                m === 6 && !imported.length ? null : (
+                  <section key={name}>
+                    <h3>{label(m)}</h3>
+                    {aliases.map((alias, i) =>
+                      m === 6 && !imported.includes(i) ? null : (
+                        <button
+                          className="dialogItem"
+                          key={i}
+                          onClick={() => {
+                            selectMonth(m);
+                            setFocus(i);
+                            setView('progress');
+                            open('detail');
+                          }}
+                        >
+                          <CardIcon id={i} />
+                          {alias}
+                          <b>{money(cards[i][m].closing)}</b>
+                          <ChevronRight size={16} />
+                        </button>
+                      ),
+                    )}
+                  </section>
+                ),
+              )}
+          </div>
+        </Popup>
+      )}
+      {popup === 'add' && (
+        <Popup title="Add a statement" close={close}>
+          <p>
+            {imported.length === 3
+              ? 'All three January samples have been added.'
+              : 'Choose a card to try its January 2027 statement. This demo uses fictional figures only.'}
+          </p>
+          {aliases.map((name, i) => (
+            <button
+              key={i}
+              className="dialogItem"
+              disabled={imported.includes(i)}
+              onClick={() => {
+                pick(i);
+                open('review');
+              }}
+            >
+              <CardIcon id={i} />
+              {name}
+              {imported.includes(i) ? <span>Added ✓</span> : <ChevronRight size={18} />}
+            </button>
+          ))}
+        </Popup>
+      )}
+      {popup === 'review' && (
+        <Popup title="Check the figures" close={close}>
+          <p>{aliases[pending]} · January 2027 sample</p>
+          <StatementRows row={cards[pending][6]} />
+          <Due row={cards[pending][6]} />
+          <p>Confirm to update My Progress and My Plan in this demo.</p>
+          <div className="scenarioActions">
+            <Button className="cta compact" onClick={confirm}>
+              Confirm statement
+            </Button>
+            <button className="link" onClick={add}>
+              Change card
+            </button>
+          </div>
+        </Popup>
+      )}
+      {popup === 'account' && (
+        <Popup title={who} close={close}>
+          <p>
+            Statement Check Plus · {model.billing} preview
+            <br />
+            Fictional account · No payments or cloud storage
+          </p>
+          <button className="dialogItem" onClick={() => open('edit')}>
+            <UserRound size={18} />
+            Edit profile and card names
+            <ChevronRight size={17} />
+          </button>
+          <button className="dialogItem" onClick={() => open('list')}>
+            <FileText size={18} />
+            Your statements
+            <ChevronRight size={17} />
+          </button>
+          <button
+            className="dialogItem"
+            onClick={() => {
+              setModel(initial);
+              selectCard(-1, 5);
+            }}
+          >
+            <RotateCcw size={18} />
+            Reset fictional data
+          </button>
+          <button className="dialogItem" onClick={signOut}>
+            <LogOut size={18} />
+            Sign out of demo
+          </button>
+          <button className="dialogItem" onClick={exit}>
+            Back to website
+            <ArrowRight size={17} />
+          </button>
+        </Popup>
+      )}
+      {popup === 'edit' && (
+        <Popup title="Edit names" close={close}>
+          <EditProfile
+            who={who}
+            aliases={aliases}
+            apply={([who, ...aliases]) => {
+              update({ who, aliases });
+              close();
+            }}
+          />
+        </Popup>
+      )}
+    </>
+  );
+}
+
+function Brand({ exit }) {
+  return (
+    <button className="logo" onClick={exit} aria-label="Back to Statement Check">
+      <img alt="Statement Check" src="/statement-check-02a.svg" width="600" height="100" />
+    </button>
+  );
+}
+const initial = { aliases: names, who: 'Andy', imported: [], plan: defaultPlan, billing: 'Monthly' };
+
+function FreeCheck({ used, setUsed, upgrade, guides }) {
+  const [card, pick] = useState(0),
+    [month, period] = useState(5),
+    [active, setActive] = useState(null),
+    [amount, payment] = useState('350');
+  function review(card, month) {
+    setActive({ card, month });
+    payment(String(cards[card][month].paid));
+    window.scrollTo(0, 0);
+  }
+  const row = active && cards[active.card][active.month];
+  const next = useCheck(used, card, month),
+    repeat = next === used;
+  const estimate =
+    row &&
+    /^\d+(\.\d{1,2})?$/.test(amount) &&
+    Number(amount) >= row.minimum &&
+    Number(amount) <= row.closing &&
+    simulate([row], [Number(amount)], active.month);
+  return (
+    <div className="freeWorkspace">
+      <div className="spread">
+        <div className="eyebrow">
+          <Check size={17} />
+          Verified Free preview
+        </div>
+        <span>
+          {allowance - used.length} of {allowance} left
+        </span>
+      </div>
+      <h1>{active ? names[active.card] + ' · ' + label(active.month) : 'Check one statement'}</h1>
+      {!active ? (
+        <>
+          <p>
+            Choose a fictional PDF. Each new statement uses one check. Reopening one is free. Your allowance
+            resets on 1 January 2027.
+          </p>
+          <div className="freePicks">
+            <label>
+              Card
+              <select value={card} onChange={(e) => pick(+e.target.value)}>
+                {names.map((n, i) => (
+                  <option key={n} value={i}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Statement
+              <select value={month} onChange={(e) => period(+e.target.value)}>
+                {months.slice(0, 6).map((n, i) => (
+                  <option key={n} value={i}>
+                    {n} 2026
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {next ? (
+            <Button
+              className="cta compact"
+              onClick={() => {
+                setUsed(next);
+                review(card, month);
+              }}
+            >
+              {repeat ? 'Reopen sample' : 'Check sample statement'}
+              <ArrowRight size={17} />
+            </Button>
+          ) : (
+            <p className="accountNotice" role="status">
+              All three checks used. You can check new statements on 1 January. The guides and calculators are
+              still free.
+            </p>
+          )}
+          {used.length > 0 && (
+            <section>
+              <h2>Reopen a sample for free</h2>
+              {used.map((code) => {
+                const c = Math.floor(code / months.length),
+                  m = code % months.length;
+                return (
+                  <button className="dialogItem" key={code} onClick={() => review(c, m)}>
+                    <CardIcon id={c} />
+                    {names[c]} · {label(m)}
+                    <ChevronRight size={16} />
+                  </button>
+                );
+              })}
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <section>
+            <h2>My Progress</h2>
+            <StatementRows row={row} />
+            <Due row={row} />
+          </section>
+          <section>
+            <h2>My Plan</h2>
+            <p>Change the last payment amount to explore a different scenario.</p>
+            <Input
+              label="Monthly payment (£)"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => payment(e.target.value)}
+            />
+            <p role="status">
+              {estimate
+                ? 'Estimated finish in ' +
+                  estimate.finish +
+                  ' with ' +
+                  gbp(estimate.interest, true) +
+                  ' interest.'
+                : 'Enter ' + money(row.minimum) + ' to ' + money(row.closing) + '.'}
+            </p>
+            <p className="finePrint">
+              Fixed payments and {row.rate}% annual interest with no new spending or fees. Illustration only.
+            </p>
+          </section>
+          <button
+            className="link"
+            onClick={() => {
+              setActive(null);
+              window.scrollTo(0, 0);
+              pick((active.card + 1) % 3);
+              period(active.card === 2 ? (active.month + 5) % 6 : active.month);
+            }}
+          >
+            Close and check another statement <ArrowRight size={17} />
+          </button>
+        </>
+      )}
+      <div className="upsell">
+        <h2>Want to see all three cards together?</h2>
+        <p>
+          Plus adds monthly history and saved scenarios. Explore a separate sample account with 18 statements.
+        </p>
+        <button className="link" onClick={upgrade}>
+          Explore Plus <ArrowRight size={16} />
+        </button>
+      </div>
+      <button className="link" onClick={guides}>
+        Free guides &amp; calculators
+      </button>
+    </div>
+  );
+}
+export default function Portfolio({ entry, exit, guides }) {
+  const [stage, setStage] = useState(entry === 'start' ? 'join' : 'plus'),
+    [model, setModel] = useState(initial),
+    [used, setUsed] = useState([]),
+    [returning, setReturning] = useState(false);
+  function move(to) {
+    setStage(to);
+    window.scrollTo(0, 0);
+  }
+  function free() {
+    setReturning(false);
+    move('join');
+  }
+  function signOut() {
+    setReturning(true);
+    move('join');
+  }
+  const [annual, setAnnual] = useState(false);
+  return (
+    <div className="accountPreview">
+      {stage === 'plus' ? (
+        <PlusDashboard
+          {...{ model, setModel, exit, goFree: free, signOut }}
+          startPlan={entry === 'plus-plan'}
+        />
+      ) : (
+        <>
+          <header className="wrap appHead">
+            <Brand exit={exit} />
+            <button className="link" onClick={exit}>
+              Exit preview <X size={17} />
+            </button>
+          </header>
+          <main className="authPreview wrap">
+            {stage === 'free' ? (
+              <FreeCheck {...{ used, setUsed, guides }} upgrade={() => move('upgrade')} />
+            ) : stage === 'upgrade' ? (
+              <>
+                <div className="eyebrow">
+                  <WalletCards />
+                  Plus preview
+                </div>
+                <h1>
+                  See all your cards <em>together.</em>
+                </h1>
+                <p>
+                  Compare changes across months and keep a payment scenario for your next visit. This
+                  walkthrough opens a fictional Plus account. Your Free reports stay separate.
+                </p>
+                <div className="billing" role="group" aria-label="Proposed billing">
+                  {['Monthly', 'Yearly'].map((title, i) => (
+                    <button key={title} aria-pressed={annual === !!i} onClick={() => setAnnual(!!i)}>
+                      {title}
+                      <strong>{i ? '£24.99' : '£2.99'}</strong>
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  className="cta"
+                  onClick={() => {
+                    setModel((prev) => ({ ...prev, billing: annual ? 'Yearly' : 'Monthly' }));
+                    move('plus');
+                  }}
+                >
+                  Preview {annual ? 'yearly' : 'monthly'} Plus <ArrowRight size={17} />
+                </Button>
+                <p>Proposed pricing only. No payment will be taken.</p>
+                <button className="link" onClick={() => move('free')}>
+                  Stay on Free
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="eyebrow">
+                  <Mail />
+                  Email sign-in preview
+                </div>
+                <h1>
+                  {stage === 'mail' ? 'Check your inbox' : returning ? 'Welcome back' : 'Start with Free'}
+                </h1>
+                <p>
+                  {stage === 'mail'
+                    ? 'This is a simulated email. Open the example link below to continue.'
+                    : returning
+                      ? 'Use your email link to return to your Plus dashboard.'
+                      : 'Verify once to check three statements each month, one at a time. You can use different cards. Free keeps no combined history.'}
+                </p>
+                <div className="demoMail">
+                  <span>{stage === 'mail' ? 'To' : 'Example email'}</span>
+                  <b>andy@example.com</b>
+                  {stage === 'mail' && (
+                    <p>
+                      {returning
+                        ? 'Sign in to your Statement Check Plus example.'
+                        : 'Confirm your email to open Statement Check Free.'}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  className="cta"
+                  onClick={() => (stage === 'mail' ? move(returning ? 'plus' : 'free') : move('mail'))}
+                >
+                  {stage === 'mail'
+                    ? returning
+                      ? 'Sign in to Plus'
+                      : 'Verify my email'
+                    : 'Preview email link'}
+                  <ArrowRight size={17} />
+                </Button>
+                <p className="finePrint">
+                  No email is sent. No account is created. This walkthrough resets on refresh.
+                </p>
+                <button className="link" onClick={() => move('plus')}>
+                  Skip to signed-in Plus <ArrowRight size={16} />
+                </button>
+              </>
+            )}
+          </main>
+        </>
+      )}
+    </div>
+  );
+}

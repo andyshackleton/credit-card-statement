@@ -249,7 +249,7 @@ function MyPlan({ draft, edit, apply, plan, plus }) {
   );
 }
 
-export function Journey({ view, jump, model, update, report, choose, plus, switchTier, cards }) {
+export function Journey({ view, jump, model, update, report, choose, plus, switchTier, cards, preview }) {
   const { month, plan, draft } = model;
   const progress = view === 'progress';
   function change(values) {
@@ -281,10 +281,10 @@ export function Journey({ view, jump, model, update, report, choose, plus, switc
                 </span>
                 <span>
                   {p
-                    ? 'Track every month and save your plan.'
-                    : 'Check one statement at a time, as often as you like.'}
+                    ? 'All your cards, monthly history and a saved plan.'
+                    : 'Three checks a month, one statement at a time.'}
                 </span>
-                <b>{p ? 'Proposed · £2.99/mo or £24.99/yr' : '£0 · No account needed'}</b>
+                <b>{p ? 'Proposed · £2.99/mo or £24.99/yr' : '£0 · Verified email'}</b>
               </button>
             );
           })}
@@ -358,17 +358,23 @@ export function Journey({ view, jump, model, update, report, choose, plus, switc
       </div>
       <div className="realReport">
         <p>
-          <strong>{plus ? 'Try Plus with your own statements' : 'Check a statement for free'}</strong>
+          <strong>{plus ? 'See all three cards together' : 'Try the Free sign-in journey'}</strong>
           {plus
-            ? 'Start with one PDF, then add months from the same card. Preview only. Proposed pricing, no charge.'
-            : 'Open a PDF privately in your browser. Close your report to clear it.'}
+            ? 'Explore a fictional Plus account and add January statements.'
+            : 'Test three checks per verified email. This demo sends no email.'}
         </p>
         <button className="link" onClick={plus ? cards : report}>
           {plus ? 'Compare two sample cards' : 'Full December report'}
         </button>
-        <Button className="alt compact" variant="secondary" onClick={choose}>
-          {plus ? 'Try Plus with a PDF' : 'Choose a PDF'}
+        <Button className="cta compact" onClick={preview}>
+          {plus ? 'Open Plus dashboard' : 'Try Free demo'}
         </Button>
+      </div>
+      <div className="localLink">
+        Testing your own statement?{' '}
+        <button className="link" onClick={choose}>
+          Open the local PDF checker
+        </button>
       </div>
     </>
   );
