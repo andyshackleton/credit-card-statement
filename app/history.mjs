@@ -1,10 +1,11 @@
 import { statementDay } from '../public/payoff.mjs';
 
+import { paymentDay, validDue } from './reminders.mjs';
 import { purchaseRate } from './card-facts.mjs';
 
 // Monetary figures are integer pence. Store a rate to four decimal places
 // as an integer and only an enumerated basis. Older summaries omit these.
-const optional = ['creditLimit', 'purchaseRate', 'rateBasis'];
+const optional = ['creditLimit', 'purchaseRate', 'rateBasis', 'dueDay'];
 const fields = ['previousBalance', 'balance', 'interest', 'fees', 'paymentsReceived', 'spending'];
 const validAmount = (value) => Number.isSafeInteger(value) && Math.abs(value) <= 1e12;
 export const monthLabel = (key) =>
@@ -29,6 +30,8 @@ export function summarise(report) {
   const spend = report.balanceBreakdown?.find((line) => line.label === 'New spending');
   const refund = report.balanceBreakdown?.find((line) => line.label === 'Refunds');
   if (spend) row.spending = Math.round(spend.value * 100) + Math.round((refund?.value ?? 0) * 100);
+  const dueDay = paymentDay(report, date);
+  if (dueDay != null) row.dueDay = dueDay;
   const limit = Math.round(report.metrics.creditLimit?.value * 100);
   if (validAmount(limit) && limit > 0) row.creditLimit = limit;
   const rate = purchaseRate(report.rates);
@@ -46,6 +49,10 @@ function clean(row) {
   for (const k of fields) {
     if (row[k] !== null && !validAmount(row[k])) throw Error('Invalid monthly figure.');
     item[k] = row[k];
+  }
+  if (row.dueDay != null) {
+    if (!validDue(row.dueDay, row.month) || row.balance <= 0) throw Error('Invalid payment date.');
+    item.dueDay = row.dueDay;
   }
   if (row.creditLimit != null) {
     if (!validAmount(row.creditLimit) || row.creditLimit <= 0) throw Error('Invalid credit limit.');

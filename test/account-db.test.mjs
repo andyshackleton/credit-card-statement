@@ -57,6 +57,7 @@ test(
       token = await api.verify(email, code, nonce, true);
       guard = (await run('status')).guard;
     }
+    await assert.rejects(run('reminder', { card: 1, days: 3 }), { status: 403 });
     await assert.rejects(run('add'), { status: 403 });
     await assert.rejects(run('enable'), { status: 403 });
     await assert.rejects(accounts(opts).run(token, { action: 'enable', guard, consent: true }), {
@@ -136,7 +137,13 @@ test(
     assert.equal(saves.filter((x) => x.status === 'fulfilled').length, 1);
     assert.equal(saves.find((x) => x.status === 'rejected').reason.status, 409);
     assert.equal((await run('status')).cards[0].rows[0].balance, row.balance);
-    assert.deepEqual((await run('remove', { card: 1, version: 3 })).cards, []);
+    await assert.rejects(run('reminder', { card: 1, days: 31, version: 3 }), { status: 400 });
+    await run('reminder', { card: 1, days: 7, version: 3 });
+    const restored = (await run('status')).cards[0];
+    assert.equal(restored.alertDays, 7);
+    assert.equal(restored.rows[0].dueDay, row.dueDay);
+    await assert.rejects(run('reminder', { card: 1, days: 4, version: 3 }), { status: 409 });
+    assert.deepEqual((await run('remove', { card: 1, version: 4 })).cards, []);
     await run('logout');
     await assert.rejects(run('status'), { status: 401 });
   },

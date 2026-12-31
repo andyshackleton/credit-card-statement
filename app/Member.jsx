@@ -3,6 +3,7 @@ import { previewSender, senderAddress } from './sender.mjs';
 import { LockKeyhole, Mail, Plus, LogOut, ArrowRight, Check, WalletCards, Trash2 } from 'lucide-react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
+import { PaymentAlerts } from './PaymentAlerts';
 import { BalanceChart } from './HistoryPanel';
 import { monthLabel } from './history.mjs';
 import { totals } from './records.mjs';
@@ -232,8 +233,8 @@ export function Consent({ enable, busy, error, withReport }) {
       </p>
       <p>
         When you enable Plus, we automatically save {withReport ? 'this report’s monthly figures and ' : ''}
-        figures from future checks, including credit limits and purchase rates, and any payment amount you
-        save. Your PDF, card numbers and transactions stay on this device.
+        figures from future checks, including payment due dates, credit limits and purchase rates, and any
+        payment amount you save. Your PDF, card numbers and transactions stay on this device.
       </p>
       <p>
         Our server encrypts your history before storing it and decrypts it when you sign in. You can remove
@@ -282,7 +283,7 @@ export function ChooseCard({ cards, select }) {
   );
 }
 
-export function Member({ profile, choose, logout, remove, busy, error, back }) {
+export function Member({ saveReminder, profile, choose, logout, remove, busy, error, back }) {
   const [selected, pick] = useState(0),
     [deleting, confirm] = useState(false);
   const summary = useRef(null);
@@ -322,6 +323,7 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
           {error}
         </p>
       )}
+      <PaymentAlerts cards={cards} save={saveReminder} disabled={!!busy} />
       {cards.length > 0 ? (
         <div className="accountGrid">
           <section className="pane" ref={summary}>
@@ -412,8 +414,8 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
               </button>
             )}
             <p className="smallPrint">
-              Open a PDF for the full report and My Plan. Only monthly figures and your saved payment are kept
-              here.
+              Open a PDF for the full report and My Plan. Monthly figures, alert settings and saved payment
+              amounts are kept here.
             </p>
           </section>
         </div>

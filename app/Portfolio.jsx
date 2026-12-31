@@ -18,6 +18,8 @@ import {
   LogOut,
   RotateCcw,
 } from 'lucide-react';
+import { PaymentAlerts } from './PaymentAlerts';
+import { dayNumber } from './reminders.mjs';
 import { CardFacts } from './CardFacts';
 import { CardIcon, Change, MetricSelect, StatementOverview } from './StatementOverview';
 import { Button } from './arc/button/button';
@@ -548,6 +550,15 @@ function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
     ['My Plan', CalendarDays, forecast, 'plan'],
   ];
   const current = focus < 0 ? combined(month) : cards[focus][month];
+  const alertCards = cards.map((series, i) => {
+    const latest = series[availableMonth(imported, i)];
+    return {
+      id: i + 1,
+      name: aliases[i],
+      alertDays: model.alerts?.[i + 1],
+      rows: [{ balance: latest.closing, dueDay: dayNumber(latest.due) }],
+    };
+  });
   const detailName = focus < 0 ? 'All cards' : aliases[focus];
   function confirm() {
     if (imported.includes(pending)) return;
@@ -604,6 +615,13 @@ function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
             {imported.length === 3 ? 'All statements' : 'Add statement'}
           </Button>
         </div>
+        {view === 'progress' && (
+          <PaymentAlerts
+            cards={alertCards}
+            demo
+            save={(card, days) => update({ alerts: { ...model.alerts, [card]: days } })}
+          />
+        )}
         {status && (
           <p role="status" className="accountNotice">
             <Check size={17} />

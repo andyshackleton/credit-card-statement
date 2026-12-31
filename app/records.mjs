@@ -1,3 +1,4 @@
+import { validLead } from './reminders.mjs';
 import { combine } from './history.mjs';
 
 export function cleanRows(input) {
@@ -12,6 +13,11 @@ export function cardNumber(value) {
 export function historyChange(cards, op) {
   const id = cardNumber(op.card);
   const current = cards.find((c) => c.id === id);
+  if (op.action === 'reminder') {
+    if (!current || !validLead(op.days))
+      throw Error('Choose a saved card and a reminder between 1 and 30 days, or switch it off.');
+    return cards.map((c) => (c.id === id ? { ...c, alertDays: op.days } : c));
+  }
   if (op.action === 'remove') {
     if (!current) throw Error('This card has already been removed.');
     return cards.filter((c) => c.id !== id);
@@ -28,7 +34,10 @@ export function historyChange(cards, op) {
   } else throw Error('Choose an existing card.');
   if (rows.length > 600) throw Error('This card has reached the preview limit.');
   // No PDF content, account numbers, user-entered strings or parser metadata.
-  return [...cards.filter((c) => c.id !== id), { id, rows, payment }].sort((a, b) => a.id - b.id);
+  return [
+    ...cards.filter((c) => c.id !== id),
+    { id, rows, payment, ...(current?.alertDays != null ? { alertDays: current.alertDays } : {}) },
+  ].sort((a, b) => a.id - b.id);
 }
 export function totals(cards) {
   if (!cards.length) return [];

@@ -2,6 +2,7 @@ import { Movement } from './Movement';
 import { StatementOverview } from './StatementOverview';
 import { statementView } from './statement-view.mjs';
 import { Purchase, StatementNumbers } from './Details';
+import { PaymentAlerts } from './PaymentAlerts';
 import { CardFacts } from './CardFacts';
 import { statementFacts } from './card-facts.mjs';
 import { labels, exportData } from './report-data.mjs';
@@ -380,6 +381,13 @@ export default function Report({
               My account
             </button>
           </div>
+        )}
+        {!plan && plus && profile?.plus && (
+          <PaymentAlerts
+            cards={profile.cards}
+            save={(card, days) => sync('reminder', { card, days })}
+            disabled={saving}
+          />
         )}
         <div hidden={plan}>
           {plus && !sample && (

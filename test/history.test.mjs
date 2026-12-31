@@ -6,6 +6,7 @@ const dec = summarise(example);
 const nov = {
   ...dec,
   month: dec.month - 1,
+  dueDay: Date.UTC(2026, 11, 25) / 86400000,
   previousBalance: 250000,
   spending: 10200,
   balance: 215000,
@@ -23,6 +24,7 @@ test('private history includes only month and allowed numeric statement figures'
     spending: 57060,
     creditLimit: 500000,
     purchaseRate: 249000,
+    dueDay: Date.UTC(2027, 0, 25) / 86400000,
   });
   assert.equal(summarise({ ...example, metrics: { ...example.metrics, balance: null } }), null);
   assert.equal(summarise({ ...example, metrics: { ...example.metrics, statementDate: null } }), null);
@@ -39,7 +41,7 @@ test('history sorts dates, rejects duplicates and inconsistent balances, exclude
   assert.throws(() => combine(rows, [{ ...dec, fees: 200 }], true), /already/);
   assert.throws(() => combine([dec], [{ ...nov, balance: 215001 }]), /doesn’t match/);
   assert.throws(() => combine([], [{ ...nov, balance: NaN }]));
-  assert.equal(combine([dec], [{ ...nov, month: nov.month - 2 }]).length, 2);
+  assert.equal(combine([dec], [{ ...nov, month: nov.month - 2, dueDay: undefined }]).length, 2);
 });
 test('encrypted portable file restores a prior month, payment and no extra fields', async () => {
   const pass = 'example for automated testing only';

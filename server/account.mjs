@@ -95,7 +95,7 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     }
     if (action !== 'status')
       requireValue(same(guard, body.guard), 'The signed-in account changed. Please refresh.', 409);
-    const write = ['add', 'edit', 'remove'].includes(action);
+    const write = ['add', 'edit', 'remove', 'reminder'].includes(action);
     requireValue(write || ['status', 'enable', 'check', 'resume'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);

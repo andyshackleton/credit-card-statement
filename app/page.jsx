@@ -33,6 +33,7 @@ import { summarise } from './history.mjs';
 import './member.css';
 import './statement.css';
 import './card-facts.css';
+import './alerts.css';
 const faq = [
   {
     title: 'Is it free?',
@@ -52,7 +53,7 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
+      'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, due dates, alert settings, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
   },
   {
     title: 'How do I return next month?',
@@ -538,6 +539,7 @@ export default function App() {
           </header>
           <Member
             {...{ profile, logout, remove, busy }}
+            saveReminder={(card, days) => commit(profile, 'reminder', { card, days })}
             choose={addToCard}
             error={cloudError}
             back={() => go('home')}
