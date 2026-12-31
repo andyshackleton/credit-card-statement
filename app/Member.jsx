@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { previewSender, senderAddress } from './sender.mjs';
 import { LockKeyhole, Mail, Plus, LogOut, ArrowRight, Check, WalletCards, Trash2 } from 'lucide-react';
 import { Button } from './arc/button/button';
@@ -34,37 +34,72 @@ export function nextCard(cards) {
   return null;
 }
 
-export function Verify({ stepUp, hasFile, done, busy, setBusy }) {
-  const [remember, rememberMe] = useState(false);
-  const [email, setEmail] = useState(''),
-    [sent, setSent] = useState(false),
+export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
+  const [email, setEmail] = useState(initialEmail),
+    [flow, setFlow] = useState(''),
     [pin, setPin] = useState(''),
-    [error, fail] = useState('');
-  async function submit(event) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(sent ? 'Verifying…' : 'Sending…');
+    [error, fail] = useState(''),
+    [manual, paste] = useState(false);
+  const sending = useRef(false),
+    verifying = useRef(false);
+  const sent = !!flow;
+  async function start() {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy('Sending…');
     fail('');
     try {
-      if (!sent) {
-        await request('start', { email });
-        setSent(true);
-      } else {
-        const profile = await request('verify', {
-          email,
-          code: pin,
-          remember,
-          stepUp: !!stepUp,
-          guard: stepUp?.guard,
-        });
-        setBusy('');
-        done(profile);
-        return;
-      }
+      const result = await request('start', { email, upload: hasFile });
+      setFlow(result.flow);
     } catch (e) {
       fail(e.message);
+    } finally {
+      sending.current = false;
+      setBusy('');
     }
-    setBusy('');
+  }
+  useEffect(() => {
+    if (initialEmail && hasFile) start();
+  }, []);
+  async function complete(value, channel) {
+    if (verifying.current) return;
+    verifying.current = true;
+    setBusy('Checking…');
+    fail('');
+    try {
+      const current = await request('verify', { email, code: value, upload: hasFile });
+      channel?.postMessage('confirmed');
+      setBusy('');
+      done(current, email);
+    } catch (e) {
+      channel?.postMessage('invalid');
+      fail(e.message);
+      verifying.current = false;
+      setBusy('');
+    }
+  }
+  useEffect(() => {
+    if (!flow || !window.BroadcastChannel) return;
+    const channel = new BroadcastChannel('statement-check-' + flow);
+    channel.onmessage = (event) => {
+      const secret = event.data?.secret;
+      if (typeof secret === 'string' && /^[a-f0-9]{64}$/.test(secret)) complete(secret, channel);
+    };
+    return () => channel.close();
+  }, [flow]);
+  function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    if (!sent) return start();
+    if (manual) {
+      const prefix = location.origin + '/verify#' + flow + '.';
+      if (!pin.startsWith(prefix) || !/^[a-f0-9]{64}$/.test(pin.slice(prefix.length))) {
+        fail('Paste the latest verification link from your email.');
+        return;
+      }
+      return complete(pin.slice(prefix.length));
+    }
+    return complete(pin);
   }
   return (
     <form className="verifyForm" method="post" onSubmit={submit}>
@@ -73,13 +108,7 @@ export function Verify({ stepUp, hasFile, done, busy, setBusy }) {
         Free &amp; Plus
       </div>
       <h2 id="title">
-        {sent
-          ? 'Check your email'
-          : stepUp
-            ? 'Sign in again for Plus'
-            : hasFile
-              ? 'Verify to see your report'
-              : 'Sign in with email'}
+        {sent ? 'Check your email' : hasFile ? 'Check your statement' : 'Sign in with email'}
       </h2>
       {hasFile && (
         <div className="readyFile">
@@ -89,28 +118,43 @@ export function Verify({ stepUp, hasFile, done, busy, setBusy }) {
       )}
       <p>
         {sent
-          ? 'Enter the 8-digit code sent to ' + email + '. It expires in 10 minutes.'
-          : stepUp
-            ? 'Use your Free account email. We’ll ask for a fresh code before you can save financial history.'
-            : 'We’ll email you a one-time code. Enter it here to continue. No password or payment needed.'}
+          ? (initialEmail && initialEmail === email
+              ? 'Enter the new 8-digit code sent to ' + email + '.'
+              : 'We’ve emailed ' +
+                email +
+                '. Open the verification link in this browser, or enter the 8-digit code if you’ve verified before.') +
+            ' It expires in 10 minutes.'
+          : 'New here? We’ll send a verification link. If you’ve verified before, we’ll send an 8-digit code.'}
       </p>
       {previewSender && (
         <p className="smallPrint senderNote">
-          During this preview, your code comes from <strong>{senderAddress}</strong>.
+          Preview emails come from <strong>{senderAddress}</strong>.
         </p>
       )}
       {sent ? (
-        <Input
-          key="pin"
-          label="Verification code"
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          required
-          pattern="[0-9]{8}"
-          value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-          autoFocus
-        />
+        manual ? (
+          <Input
+            key="link"
+            label="Verification link"
+            autoComplete="off"
+            required
+            value={pin}
+            onChange={(e) => setPin(e.target.value.trim())}
+            autoFocus
+          />
+        ) : (
+          <Input
+            key="pin"
+            label="Sign-in code"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            required
+            pattern="[0-9]{8}"
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+            autoFocus
+          />
+        )
       ) : (
         <Input
           key="email"
@@ -124,43 +168,50 @@ export function Verify({ stepUp, hasFile, done, busy, setBusy }) {
           autoFocus
         />
       )}
-      {sent && !stepUp && (
-        <label className="rememberFree">
-          <input type="checkbox" checked={remember} onChange={(e) => rememberMe(e.target.checked)} />
-          <span>
-            Remember me for 90 days
-            <small>
-              Free only. Anyone using this browser could use your checks. Sign out to forget this device.
-            </small>
-          </span>
-        </label>
-      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <Button type="submit" className="cta compact" disabled={!!busy}>
-        {busy || (sent ? 'Verify and continue' : 'Email me a code')}
+        {busy ||
+          (sent ? (manual ? 'Verify link' : hasFile ? 'Check statement' : 'Sign in') : 'Continue with email')}
         <ArrowRight size={17} />
       </Button>
       {sent ? (
-        <button
-          type="button"
-          className="link"
-          disabled={!!busy}
-          onClick={() => {
-            setSent(false);
-            setPin('');
-            fail('');
-          }}
-        >
-          Change email or request a new code
-        </button>
+        <div className="verifyActions">
+          {(!initialEmail || initialEmail !== email) && (
+            <button
+              type="button"
+              className="link"
+              disabled={!!busy}
+              onClick={() => {
+                paste(!manual);
+                setPin('');
+                fail('');
+              }}
+            >
+              {manual ? 'Enter a code' : 'Link opened elsewhere? Paste it here'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="link"
+            disabled={!!busy}
+            onClick={() => {
+              setFlow('');
+              setPin('');
+              paste(false);
+              fail('');
+            }}
+          >
+            Change email or request a new email
+          </button>
+        </div>
       ) : (
         <p className="smallPrint">
-          Check three different statements free each month. We recognise repeat checks so they don’t count
-          twice. Only Plus saves monthly figures.
+          Free includes three different statements each month. Each new upload needs email confirmation, even
+          if you’ve checked that PDF before.
         </p>
       )}
     </form>

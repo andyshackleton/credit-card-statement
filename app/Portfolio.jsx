@@ -864,8 +864,54 @@ function Brand({ exit }) {
 }
 const initial = { aliases: names, who: 'Andy', imported: [], plan: defaultPlan, billing: 'Monthly' };
 
+function DemoCode({ code, confirm }) {
+  const [pin, set] = useState('');
+  const [wrong, fail] = useState(false);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (pin === code) confirm();
+        else fail(true);
+      }}
+    >
+      <div className="demoMail">
+        <span>Example inbox · andy@example.com</span>
+        <b>
+          {code.slice(0, 4)} {code.slice(4)}
+        </b>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            set(code);
+            fail(false);
+          }}
+        >
+          Fill example code
+        </button>
+      </div>
+      <Input
+        label="8-digit code"
+        inputMode="numeric"
+        required
+        pattern="[0-9]{8}"
+        value={pin}
+        onChange={(e) => {
+          set(e.target.value.replace(/\D/g, '').slice(0, 8));
+          fail(false);
+        }}
+      />
+      {wrong && <p role="alert">Use the example code above.</p>}
+      <Button className="cta compact demoConfirm" type="submit">
+        Check statement <ArrowRight size={16} />
+      </Button>
+    </form>
+  );
+}
 export function FreeDashboard({
-  returningDemo = false,
+  demoUploads,
+  recordUpload,
   profile,
   choose,
   used = [],
@@ -878,6 +924,11 @@ export function FreeDashboard({
   error,
 }) {
   const demo = !profile;
+  function ask(code) {
+    pick(Math.floor(code / months.length));
+    period(code % months.length);
+    open('code');
+  }
   const [card, pick] = useState(0),
     [month, period] = useState(5),
     [popup, open] = useState(null);
@@ -960,15 +1011,7 @@ export function FreeDashboard({
                 'My Plan'
               ) : sample ? (
                 <>
-                  {returningDemo || profile?.remembered ? (
-                    <>
-                      Welcome <em>back.</em>
-                    </>
-                  ) : (
-                    <>
-                      Check your <em>statement.</em>
-                    </>
-                  )}
+                  Check your <em>statement.</em>
                 </>
               ) : (
                 <>
@@ -979,9 +1022,7 @@ export function FreeDashboard({
             <p>
               {sample
                 ? demo
-                  ? returningDemo
-                    ? 'Your browser is remembered. Choose a fictional statement to try Free.'
-                    : 'Try a fictional statement to see how Free works.'
+                  ? 'Try a fictional statement to see how Free works.'
                   : view === 'plan'
                     ? 'Use this fictional example or open a PDF to compare your own payments.'
                     : 'Choose a statement to see what changed and try different payments.'
@@ -1006,7 +1047,9 @@ export function FreeDashboard({
           </span>
           <strong>{left} of 3 checks left this month</strong>
           <span>
-            {left === 0 ? 'Reopen a checked statement for free.' : 'Repeat checks are free.'} Resets {reset}.
+            {demo ? demoUploads : profile.uploads}{' '}
+            {(demo ? demoUploads : profile.uploads) === 1 ? 'upload' : 'uploads'} · Repeats are free · Resets{' '}
+            {reset}
           </span>
         </div>
         {sample && view === 'progress' ? (
@@ -1191,9 +1234,7 @@ export function FreeDashboard({
           <p>
             {demo
               ? 'This example uses fictional cards and resets on refresh.'
-              : profile.remembered
-                ? 'Free is remembered on this browser for up to 90 days. Sign out to forget it.'
-                : 'You’re signed in for up to 12 hours.'}
+              : 'A new code is sent for each upload. Closing or refreshing this page ends your visit.'}
           </p>
           {accountOptions.map(([name, Icon, act]) => (
             <button
@@ -1211,9 +1252,27 @@ export function FreeDashboard({
           ))}
         </Popup>
       )}
+      {demo && popup === 'code' && (
+        <Popup title="Check your email" close={() => open(null)}>
+          <p>
+            {names[card]} · {label(month)}.{' '}
+            {next === used
+              ? 'Reopening this statement won’t use another check.'
+              : 'This statement will use one check.'}
+          </p>
+          <DemoCode
+            code={String(48265931 + demoUploads * 157)}
+            confirm={() => {
+              setUsed(next);
+              recordUpload((n) => n + 1);
+              review(card * months.length + month);
+            }}
+          />
+        </Popup>
+      )}
       {demo && popup === 'pick' && (
         <Popup title="Choose a sample" close={() => open(null)}>
-          <p>Check one fictional statement at a time. You can switch cards.</p>
+          <p>Each upload needs its own code. Reopening a statement won’t use another check.</p>
           <div className="freePicks">
             <label>
               Card
@@ -1237,13 +1296,7 @@ export function FreeDashboard({
             </label>
           </div>
           {next && left > 0 ? (
-            <Button
-              className="cta compact"
-              onClick={() => {
-                setUsed(next);
-                review(card * months.length + month);
-              }}
-            >
+            <Button className="cta compact" onClick={() => ask(card * months.length + month)}>
               {next === used ? 'Reopen sample' : 'Check sample statement'}
               <ArrowRight size={17} />
             </Button>
@@ -1256,7 +1309,7 @@ export function FreeDashboard({
             <>
               <h3>Reopen for free</h3>
               {used.map((code) => (
-                <button className="dialogItem" key={code} onClick={() => review(code)}>
+                <button className="dialogItem" key={code} onClick={() => ask(code)}>
                   <CardIcon id={Math.floor(code / months.length)} />
                   {names[Math.floor(code / months.length)]} · {label(code % months.length)}
                   <ChevronRight size={15} />
@@ -1271,11 +1324,13 @@ export function FreeDashboard({
 }
 export default function Portfolio({ entry, exit, guides }) {
   const [stage, setStage] = useState(
-      ['free-return', 'free-account'].includes(entry) ? 'free' : entry === 'start' ? 'join' : 'plus',
+      entry === 'free-account' ? 'free' : ['free-return', 'start'].includes(entry) ? 'join' : 'plus',
     ),
     [model, setModel] = useState(initial),
     [used, setUsed] = useState(entry === 'free-account' ? [5] : []),
+    [demoUploads, recordUpload] = useState(entry === 'free-account' ? 1 : 0),
     [returning, setReturning] = useState(false);
+  const priorFree = entry === 'free-return' && !returning;
   function move(to) {
     setStage(to);
     window.scrollTo(0, 0);
@@ -1293,7 +1348,7 @@ export default function Portfolio({ entry, exit, guides }) {
     <div className="accountPreview">
       {stage === 'free' ? (
         <FreeDashboard
-          returningDemo={entry === 'free-return'}
+          {...{ demoUploads, recordUpload }}
           {...{ used, setUsed, exit, guides }}
           upgrade={() => move('upgrade')}
         />
@@ -1353,37 +1408,61 @@ export default function Portfolio({ entry, exit, guides }) {
                   Email sign-in preview
                 </div>
                 <h1>
-                  {stage === 'mail' ? 'Check your inbox' : returning ? 'Welcome back' : 'Start with Free'}
-                </h1>
-                <p>
                   {stage === 'mail'
-                    ? 'This is a simulated email. Use the example code below to continue.'
+                    ? 'Check your email'
                     : returning
-                      ? 'Use an email code to return to your Plus dashboard.'
-                      : 'Check three statements each month, one at a time. Free can remember your browser for 90 days without saving your statements.'}
-                </p>
-                <div className="demoMail">
-                  <span>{stage === 'mail' ? 'To' : 'Example email'}</span>
-                  <b>andy@example.com</b>
-                  {stage === 'mail' && (
-                    <p>
-                      {returning
-                        ? 'Your example Plus code is 4826 5931.'
-                        : 'Your example Free code is 4826 5931.'}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  className="cta"
-                  onClick={() => (stage === 'mail' ? move(returning ? 'plus' : 'free') : move('mail'))}
-                >
-                  {stage === 'mail'
-                    ? returning
                       ? 'Sign in to Plus'
-                      : 'Verify my email'
-                    : 'Preview email code'}
-                  <ArrowRight size={17} />
-                </Button>
+                      : 'Check your statement'}
+                </h1>
+                {stage === 'mail' && priorFree ? (
+                  <>
+                    <p>This email has already been verified. Enter the code for your December statement.</p>
+                    <DemoCode
+                      code="48265931"
+                      confirm={() => {
+                        setUsed([5]);
+                        recordUpload(1);
+                        move('free');
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {stage === 'mail'
+                        ? returning
+                          ? 'Use your example sign-in code to return to Plus.'
+                          : 'Open your one-time verification link. Your selected PDF stays in the original tab.'
+                        : returning
+                          ? 'Enter your email to access your saved figures.'
+                          : 'December sample PDF selected. New users receive a verification link. Verified users receive a fresh code for each Free upload.'}
+                    </p>
+                    <div className="demoMail">
+                      <span>{stage === 'mail' ? 'Example inbox' : 'Example email'}</span>
+                      <b>andy@example.com</b>
+                      {stage === 'mail' && returning && <p>Your example Plus code is 4826 5931.</p>}
+                    </div>
+                    <Button
+                      className="cta"
+                      onClick={() => {
+                        if (stage !== 'mail') move('mail');
+                        else if (returning) move('plus');
+                        else {
+                          setUsed([5]);
+                          recordUpload(1);
+                          move('free');
+                        }
+                      }}
+                    >
+                      {stage === 'mail'
+                        ? returning
+                          ? 'Sign in to Plus'
+                          : 'Verify my email'
+                        : 'Continue with email'}
+                      <ArrowRight size={17} />
+                    </Button>
+                  </>
+                )}
                 <p className="finePrint">
                   No email is sent. No account is created. This walkthrough resets on refresh.
                 </p>

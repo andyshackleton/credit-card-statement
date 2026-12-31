@@ -18,6 +18,16 @@ test('temporary sender is explicitly selected and the mail request contains only
   assert.match(sent.html, /Yotion/);
   assert.doesNotMatch(sent.subject, /00990099/);
   assert.deepEqual(Object.keys(sent).sort(), ['from', 'html', 'subject', 'text', 'to']);
+  const link = { flow: 'a'.repeat(64), link: 'b'.repeat(64) };
+  await assert.rejects(send('reader@example.org', link, true, 'https://not-the-preview.example'));
+  const origin = 'https://credit-card-statement-git-prev-200c81-andy-shackletons-projects.vercel.app';
+  await send('reader@example.org', link, true, origin);
+  assert.ok(sent.html.includes(origin + '/verify#' + link.flow + '.' + link.link));
+  assert.ok(!sent.text.includes('reader@example.org'));
+  await send('reader@example.org', '01234567', true);
+  assert.match(sent.subject, /upload code/);
+  assert.match(sent.text, /01234567/);
+  assert.doesNotMatch(sent.html, /href=/);
   process.env.VERCEL_ENV = 'production';
   await assert.rejects(send('reader@example.org', '00990099'));
 });

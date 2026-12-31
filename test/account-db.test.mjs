@@ -33,30 +33,53 @@ test(
     const api = accounts({ ...opts, allowPlus: true });
     const email = ticket().slice(0, 20) + '@example.org',
       other = 'other' + email;
-    const nonce = await api.start(email, 'local'),
-      pin = mail.get(email);
-    assert.match(pin, /^\d{8}$/);
+    const { nonce, flow } = await api.start(email, 'local', true);
+    const pin = mail.get(email).link;
+    assert.equal(mail.get(email).flow, flow);
+    assert.match(pin, /^[a-f0-9]{64}$/);
     await assert.rejects(api.start(email, 'local'), { status: 429 });
-    await assert.rejects(api.verify(email, pin, ticket()), { status: 401 });
-    await assert.rejects(api.verify(email, pin === '00000000' ? '11111111' : '00000000', nonce), {
-      status: 401,
-    });
-    const results = await Promise.allSettled([api.verify(email, pin, nonce), api.verify(email, pin, nonce)]);
+    await assert.rejects(api.verify(email, pin, ticket(), true), { status: 401 });
+    await assert.rejects(api.verify(email, '12345678', nonce, true), { status: 401 });
+    const results = await Promise.allSettled([
+      api.verify(email, pin, nonce, true),
+      api.verify(email, pin, nonce, true),
+    ]);
     assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1);
     let token = results.find((x) => x.status === 'fulfilled').value;
-    const run = (action, fields = {}) => api.run(token, { action, guard, ...fields });
     let { guard } = await api.run(token, { action: 'status' });
+    assert.equal(api.validVisit(token, guard), true);
+    assert.equal(api.validVisit(token), false);
+    const run = (action, fields = {}) => api.run(token, { action, guard, ...fields });
+    async function authorise() {
+      const { nonce } = await api.start(email, 'local', true);
+      const code = mail.get(email);
+      assert.match(code, /^\d{8}$/);
+      token = await api.verify(email, code, nonce, true);
+      guard = (await run('status')).guard;
+    }
     await assert.rejects(run('add'), { status: 403 });
     await assert.rejects(run('enable'), { status: 403 });
     await assert.rejects(accounts(opts).run(token, { action: 'enable', guard, consent: true }), {
       status: 403,
     });
     const fingerprint = ticket();
-    assert.equal((await run('check', { fingerprint })).left, 2);
-    assert.equal((await run('check', { fingerprint })).left, 2);
-    const checks = await Promise.allSettled([1, 2, 3].map(() => run('check', { fingerprint: ticket() })));
-    assert.equal(checks.filter((c) => c.status === 'fulfilled').length, 2);
-    assert.equal((await run('check', { fingerprint })).left, 0);
+    const concurrent = await Promise.allSettled([1, 2].map(() => run('check', { fingerprint })));
+    assert.equal(concurrent.filter((x) => x.status === 'fulfilled').length, 1);
+    assert.equal(concurrent.find((x) => x.status === 'rejected').reason.status, 428);
+    assert.equal((await run('status')).left, 2);
+    await authorise();
+    const repeat = await run('check', { fingerprint });
+    assert.equal(repeat.left, 2);
+    assert.equal(repeat.uploads, 2);
+    await assert.rejects(run('check', { fingerprint }), { status: 428 });
+    for (const left of [1, 0]) {
+      await authorise();
+      assert.equal((await run('check', { fingerprint: ticket() })).left, left);
+    }
+    await authorise();
+    await assert.rejects(run('check', { fingerprint: ticket() }), { status: 429 });
+    assert.equal((await run('status')).uploads, 4);
+    assert.equal((await run('status')).left, 0);
     const replacement = ticket();
     const upgraded = await api.run(token, { action: 'enable', guard, consent: true }, replacement);
     await assert.rejects(run('status'), { status: 401 });
@@ -82,8 +105,12 @@ test(
       await db`select sealed,id from statement_preview.members m join statement_preview.vault v on v.owner_id=m.id where m.address=${keys.tag('email', email)}`;
     assert.ok(!sealed.includes('payment'));
     assert.equal(keys.open(id, 2, sealed)[0].payment, 25000);
-    const bnonce = await api.start(other, 'ip2'),
-      b = await api.verify(other, mail.get(other), bnonce);
+    const { nonce: bnonce } = await api.start(other, 'ip2'),
+      b = await api.verify(other, mail.get(other).link, bnonce);
+    await assert.rejects(
+      api.run(b, { action: 'check', fingerprint, guard: (await api.run(b, { action: 'status' })).guard }),
+      { status: 428 },
+    );
     await assert.rejects(api.run(b, { action: 'enable', guard, consent: true }), { status: 409 });
     const otherSession = await api.run(b, { action: 'status' });
     assert.equal(otherSession.left, 3);
@@ -114,9 +141,8 @@ test(
     await assert.rejects(run('status'), { status: 401 });
   },
 );
-
 test(
-  'Free remembers only by choice, resets by month and requires fresh proof for Plus',
+  'upload approvals expire, cannot come from sign-in and reset counts on the next UK month',
   { skip: !process.env.SC_TEST_URL },
   async (t) => {
     const server = await fixture();
@@ -130,62 +156,43 @@ test(
       key: process.env.SC_GATEWAY_KEY,
       local: true,
     });
-    const email = ticket().slice(0, 20) + '@example.org';
-    let code;
+    const email = ticket().slice(0, 18) + '@example.org';
+    let proof;
     const api = accounts({
       rpc,
       keys,
-      allowPlus: true,
-      send: async (_, pin) => {
-        code = pin;
+      send: async (_, sent) => {
+        proof = typeof sent === 'string' ? sent : sent.link;
       },
     });
-    async function login(remember = false, prior = null, who = email) {
-      const n = await api.start(who, 'test');
-      const current = code;
-      await db`delete from statement_preview.throttle where bucket=${keys.tag('minute', keys.tag('email', who))}`;
-      return api.verify(who, current, n, remember, prior);
+    async function start(upload) {
+      const { nonce } = await api.start(email, 'local-reset', upload);
+      await assert.rejects(api.verify(email, proof, nonce, !upload), { status: 401 });
+      const token = await api.verify(email, proof, nonce, upload);
+      await assert.rejects(api.verify(email, proof, nonce, upload), { status: 401 });
+      const status = await api.run(token, { action: 'status' });
+      return {
+        token,
+        status,
+        check: () => api.run(token, { action: 'check', guard: status.guard, fingerprint: ticket() }),
+      };
     }
-    const status = (token) => api.run(token, { action: 'status' });
-    const short = await login();
-    assert.equal((await status(short)).remembered, false);
-    const marked = await login(true);
-    const other = await login(true);
-    const account = await status(marked);
-    assert.equal(account.remembered, true);
-    assert.equal(account.needsCode, false);
-    const info = async (token) =>
-      (
-        await db`select round(extract(epoch from expires-now())/3600)::int as hours from statement_preview.sessions where ticket=${keys.tag('ticket', token)}`
-      )[0].hours;
-    assert.equal(await info(short), 12);
-    assert.equal(await info(marked), 2160);
-    assert.equal(
-      (await api.run(marked, { action: 'check', guard: account.guard, fingerprint: ticket() })).left,
-      2,
-    );
+    const login = await start(false);
+    await assert.rejects(login.check(), { status: 428 });
+    const stale = await start(true);
+    await db`update statement_preview.sessions set check_until=now()-interval '1 minute' where ticket=${keys.tag('ticket', stale.token)}`;
+    await assert.rejects(stale.check(), { status: 428 });
+    const valid = await start(true);
+    assert.equal(valid.status.uploads, 0);
+    assert.equal((await valid.check()).uploads, 1);
     await db`update statement_preview.limits set period=period-interval '1 month' where owner_id=(select id from statement_preview.members where address=${keys.tag('email', email)})`;
-    await db`update statement_preview.sessions set verified_until=now()-interval '31 days',expires=now()+interval '59 days' where ticket=${keys.tag('ticket', marked)}`;
-    const back = await status(marked);
-    assert.equal(back.left, 3);
-    assert.equal(back.needsCode, true);
-    const upgrade = (token, guard, next) => api.run(token, { action: 'enable', guard, consent: true }, next);
-    await assert.rejects(upgrade(marked, back.guard, ticket()), { status: 428 });
-    await assert.rejects(login(true, marked, 'wrong' + email), { status: 409 });
-    const fresh = await login(true, marked);
-    await assert.rejects(status(marked), { status: 401 });
-    const next = ticket();
-    assert.equal((await upgrade(fresh, (await status(fresh)).guard, next)).plus, true);
-    assert.equal(await info(next), 12);
-    await assert.rejects(status(fresh), { status: 401 });
-    await assert.rejects(status(other), { status: 401 });
-    const paid = await login(true);
-    assert.equal(await info(paid), 12);
-    const expired = await login(true, null, 'expired' + email);
-    await db`update statement_preview.sessions set expires=now()-interval '1 second' where ticket=${keys.tag('ticket', expired)}`;
-    await assert.rejects(status(expired), { status: 401 });
-    const out = await login(true, null, 'logout' + email);
-    await api.run(out, { action: 'logout' });
-    await assert.rejects(status(out), { status: 401 });
+    const next = await start(true);
+    assert.equal(next.status.left, 3);
+    assert.equal(next.status.uploads, 0);
+    const saved = await next.check();
+    assert.equal(saved.left, 2);
+    assert.equal(saved.uploads, 1);
+    await api.run(next.token, { action: 'logout' });
+    await assert.rejects(api.run(next.token, { action: 'status' }), { status: 401 });
   },
 );

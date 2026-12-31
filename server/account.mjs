@@ -12,11 +12,10 @@ function requireValue(test, message = 'Check the details and try again.', status
 }
 const validToken = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 const expired = 'Your session has expired. Sign in again to continue.';
-const invalid = 'That code is incorrect or has expired. Check your latest email or request another code.';
+const invalid = 'That link or code is invalid or has expired. Use the latest email or request another.';
 const stale = 'Your history changed in another tab. Refresh before saving.';
 const errors = {
-  mismatch: [409, 'Use the same email as your Free account to continue.'],
-  reauth: [428, 'Sign in again to enable Plus.'],
+  proof: [428, 'Choose your PDF again to request a fresh code.'],
   session: [401, expired],
   code: [401, invalid],
   conflict: [409, stale],
@@ -36,13 +35,20 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     }
     return result;
   }
-  async function start(addressInput, ip) {
+  async function start(addressInput, ip, upload = false) {
     const email = normalise(addressInput);
     requireValue(email, 'Enter a valid email address.');
     const address = tag('email', email),
       nonce = ticket(),
-      pin = code();
-    const challenge = { address, proof: tag('code', address, nonce, pin), nonce: tag('nonce', nonce) };
+      pin = code(),
+      link = ticket(),
+      flow = tag('flow', nonce);
+    const challenge = {
+      address,
+      proof: tag('code', address, nonce, pin, upload),
+      linkProof: tag('link', address, nonce, link, upload),
+      nonce: tag('nonce', nonce),
+    };
     const response = await call({
       op: 'start',
       ...challenge,
@@ -50,26 +56,30 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     });
     if (!response.ok) throw Error('Unable to start verification');
     try {
-      await send(email, pin);
+      if (typeof response.returning !== 'boolean') throw Error('Unknown verification method');
+      await send(email, response.returning ? pin : { flow, link }, upload);
     } catch {
       await call({ op: 'cancel', ...challenge });
       throw new AccountError(503, 'We couldn’t send the email. Please try again in a minute.');
     }
-    return nonce;
+    return { nonce, flow };
   }
-  async function verify(addressInput, pin, nonce, remember = false, prior = null) {
+  async function verify(addressInput, pin, nonce, upload = false) {
     const email = normalise(addressInput);
-    requireValue(email && validToken(nonce) && typeof pin === 'string' && /^\d{8}$/.test(pin), invalid);
+    requireValue(
+      email && validToken(nonce) && typeof pin === 'string' && (validToken(pin) || /^\d{8}$/.test(pin)),
+      invalid,
+    );
     const address = tag('email', email),
       raw = ticket();
     const result = await call({
       op: 'verify',
       address,
       nonce: tag('nonce', nonce),
-      proof: tag('code', address, nonce, pin),
+      proof: tag(validToken(pin) ? 'link' : 'code', address, nonce, pin, upload),
       session: tag('ticket', raw),
-      remember: remember === true,
-      ...(prior ? { prior: tag('ticket', prior) } : {}),
+      upload,
+      minuteBucket: tag('minute', address),
     });
     requireValue(result.ok === true, invalid, 401);
     return raw;
@@ -113,8 +123,7 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
         ...result,
         left: state.left,
         reset: state.reset,
-        remembered: state.remembered,
-        needsCode: state.needsCode,
+        uploads: state.uploads,
       };
     }
     requireValue(action !== 'check', stale, 409);
@@ -143,5 +152,10 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     }
     return { ...result, version, cards };
   }
-  return { start, verify, run };
+  return {
+    start,
+    verify,
+    run,
+    validVisit: (token, guard) => validToken(token) && same(tag('guard', token), guard),
+  };
 }

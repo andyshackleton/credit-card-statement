@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { backend } from '../../../server/provider.mjs';
-import { ticket, same } from '../../../server/security.mjs';
+import { ticket } from '../../../server/security.mjs';
 import { AccountError } from '../../../server/account.mjs';
 
 export const runtime = 'nodejs';
@@ -57,42 +57,42 @@ export async function POST(req) {
   const token = req.cookies.get(cookie)?.value;
   if (body.action === 'status' && !token) return json({ signedIn: false });
   try {
-    const { service } = backend();
+    const { service } = backend(origin);
     if (body.action === 'start') {
       if (!process.env.RESEND_API_KEY)
         return json({ error: 'Email sign-in is being set up. You can still explore the samples.' }, 503);
-      const nonce = await service.start(
+      const { nonce, flow } = await service.start(
         body.email,
         req.headers.get('x-vercel-forwarded-for')?.split(',')[0] || 'local',
+        body.upload === true,
       );
-      const res = json({ sent: true });
+      const res = json({ sent: true, flow });
       res.cookies.set(challenge, nonce, { ...options, maxAge: 600 });
       return res;
     }
     if (body.action === 'verify') {
-      if (
-        body.stepUp &&
-        (!token || !same((await service.run(token, { action: 'status' })).guard, body.guard))
-      )
-        return json({ error: 'Your account changed. Please refresh.' }, 409);
       const raw = await service.verify(
         body.email,
         body.code,
         req.cookies.get(challenge)?.value,
-        body.remember === true || body.stepUp === true,
-        body.stepUp === true ? token : null,
+        body.upload === true,
       );
       const profile = await service.run(raw, { action: 'status' });
       const res = json(profile);
-      res.cookies.set(cookie, raw, { ...options, maxAge: profile.remembered ? 90 * 86400 : 43200 });
+      res.cookies.set(cookie, raw, options);
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });
       return res;
     }
+    // Only the current page has the in-memory guard issued after email proof.
+    if (!service.validVisit(token, body.guard))
+      return body.action === 'status'
+        ? json({ signedIn: false })
+        : json({ error: 'Please sign in again.' }, 401);
     const replacement = body.action === 'enable' ? ticket() : null;
     const result = token ? await service.run(token, body, replacement) : null;
     if (!result && body.action !== 'logout') return json({ error: 'Please sign in again.' }, 401);
     const res = json(result ?? { signedIn: false });
-    if (replacement) res.cookies.set(cookie, replacement, { ...options, maxAge: 43200 });
+    if (replacement) res.cookies.set(cookie, replacement, options);
     if (body.action === 'logout') {
       res.cookies.set(cookie, '', { ...options, maxAge: 0 });
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });

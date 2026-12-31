@@ -35,7 +35,7 @@ const faq = [
   {
     title: 'Is it free?',
     content:
-      'Verify your email to check three different statements each calendar month, one at a time. You can remember your browser for 90 days on Free. Sign out to forget it. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
+      'Verify your email to check three different statements each calendar month, one at a time. Open the email link the first time. After that, enter a new code for every Free upload. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
   },
   {
     title: 'Where do I find my statement?',
@@ -55,7 +55,7 @@ const faq = [
   {
     title: 'How do I return next month?',
     content:
-      'On Free, choose “Remember me” on a personal device to skip the code for up to 90 days. Otherwise, sign in with the same email address. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
+      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -93,7 +93,8 @@ export default function App() {
   const [profile, setProfile] = useState(null),
     [activeCard, setCard] = useState(null),
     [cloudError, setCloudError] = useState('');
-  const pending = useRef(null),
+  const visitEmail = useRef(''),
+    pending = useRef(null),
     intent = useRef(null),
     authEpoch = useRef(0);
   function closeModal() {
@@ -104,44 +105,34 @@ export default function App() {
   }
   function resetSession() {
     authEpoch.current++;
+    visitEmail.current = '';
     setProfile(null);
     setCard(null);
     setCloudError('');
     go('home');
   }
   useEffect(() => {
+    if (!profile?.guard) return;
     let mounted = true;
-    async function refresh() {
+    async function refresh(event) {
+      if (event?.persisted) {
+        resetSession();
+        return;
+      }
+      if (document.visibilityState !== 'visible') return;
       const epoch = authEpoch.current;
       try {
-        const current = await request('status');
+        const current = await request('status', { guard: profile.guard });
         if (!mounted || epoch !== authEpoch.current) return;
-        if (profile?.signedIn && profile.guard !== current.guard) {
-          resetSession();
-          return;
-        }
-        if (current.signedIn) {
-          setProfile(current);
-          if (
-            !profile &&
-            current.remembered &&
-            !window.location.hash &&
-            !pending.current &&
-            !dialog.current?.open
-          )
-            setPage((prev) => (prev === 'home' ? 'member' : prev));
-        }
+        if (current.guard !== profile.guard) resetSession();
+        else setProfile(current);
       } catch {}
     }
-    if (!profile) refresh();
-    function visible() {
-      if (document.visibilityState === 'visible') refresh();
-    }
-    document.addEventListener('visibilitychange', visible);
+    document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', refresh);
     return () => {
       mounted = false;
-      document.removeEventListener('visibilitychange', visible);
+      document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('pageshow', refresh);
     };
   }, [profile?.guard]);
@@ -243,7 +234,8 @@ export default function App() {
     intent.current = id;
     choose('overview');
   }
-  function verified(user) {
+  function verified(user, email) {
+    visitEmail.current = user.plus ? '' : email;
     authEpoch.current++;
     setProfile(user);
     if (pending.current) continueWithFile(user);
@@ -268,7 +260,7 @@ export default function App() {
   async function logout() {
     setBusy('Signing out…');
     try {
-      await request('logout');
+      await request('logout', { guard: profile.guard });
       resetSession();
     } catch (e) {
       setCloudError(e.message);
@@ -291,7 +283,7 @@ export default function App() {
   }
   function invite() {
     setError('');
-    setModal(profile?.needsCode ? 'stepUp' : 'consent');
+    setModal('consent');
   }
   async function enable() {
     setBusy('Enabling Plus…');
@@ -311,10 +303,7 @@ export default function App() {
       }
       closeModal();
     } catch (e) {
-      if (e.status === 428) {
-        setModal('stepUp');
-        setError('');
-      } else setError(e.message);
+      setError(e.message);
     } finally {
       setBusy('');
     }
@@ -329,14 +318,14 @@ export default function App() {
     pending.current = f;
     if (page !== 'member') intent.current = null;
     setError('');
-    if (!profile) {
+    if (!profile?.plus) {
       setModal('verify');
       return;
     }
     setBusy('Checking your account…');
     setModal('reader');
     try {
-      const user = await request('status');
+      const user = await request('status', { guard: profile.guard });
       if (!user.signedIn || user.guard !== profile.guard) {
         setProfile(null);
         setPage('home');
@@ -584,8 +573,9 @@ export default function App() {
                       {profile
                         ? profile.plus
                           ? 'Plus automatically saves monthly figures.'
-                          : profile.left + ' of 3 Free checks left this month.'
-                        : 'Choose a PDF, then verify your email for three free checks a month.'}
+                          : profile.left +
+                            ' of 3 Free checks left this month. We’ll email a code for each upload.'
+                        : 'Choose a PDF and confirm your email. Three free checks a month.'}
                     </p>
                     <div className="trust">
                       <button className="privacy" onClick={() => setModal('privacy')}>
@@ -690,7 +680,8 @@ export default function App() {
                     <button onClick={how}>How it works</button>
                     <button onClick={() => walkthrough('plus')}>Plus dashboard demo</button>
                     <button onClick={() => walkthrough('free-account')}>Free dashboard</button>
-                    <button onClick={() => walkthrough('start')}>Free sign-in demo</button>
+                    <button onClick={() => walkthrough('start')}>First Free upload</button>
+                    <button onClick={() => walkthrough('free-return')}>Returning Free upload</button>
                     <button onClick={progress}>My Progress · Sample</button>
                     <button onClick={repay}>My Plan · Sample</button>
                     <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
@@ -750,20 +741,14 @@ export default function App() {
           >
             <X size={20} />
           </Button>
-          {modal === 'stepUp' ? (
+          {modal === 'verify' ? (
             <Verify
-              key="stepUp"
-              stepUp={profile}
-              done={(user) => {
-                authEpoch.current++;
-                setProfile(user);
-                setModal('consent');
-              }}
+              hasFile={!!pending.current}
+              initialEmail={profile && !profile.plus && pending.current ? visitEmail.current : ''}
+              done={verified}
               busy={busy}
               setBusy={setBusy}
             />
-          ) : modal === 'verify' ? (
-            <Verify hasFile={!!pending.current} done={verified} busy={busy} setBusy={setBusy} />
           ) : modal === 'consent' ? (
             <Consent withReport={!!data && data !== example} {...{ busy, enable, error }} />
           ) : modal === 'pickCard' ? (
@@ -822,7 +807,7 @@ export default function App() {
                   [
                     FileCheck2,
                     'My Progress',
-                    'Choose a text-based PDF and enter the code we email you. We’ll show your balance, charges and payment date. Your PDF stays here.',
+                    'Choose a text-based PDF. Follow the link on your first check, then use a new code for each Free upload. Your PDF stays on this device.',
                   ],
                   [
                     ChartSpline,
@@ -854,9 +839,9 @@ export default function App() {
               <p>{faq[3].content}</p>
               <p>
                 We send your email address to Resend for sign-in and use a keyed identifier in our database.
-                On Free, you can choose to stay signed in for up to 90 days using a cookie in this browser.
-                Sign out to remove it. Plus requires a new sign-in after 12 hours. You can remove saved cards
-                in My account.
+                Each visit starts signed out. A temporary cookie and this tab keep your session active for up
+                to 12 hours. Free asks for a new code for every upload after your first verification. You can
+                remove saved cards in My account.
               </p>
               {primary}
             </>
