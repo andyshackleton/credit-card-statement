@@ -1,4 +1,4 @@
-import postgres from 'postgres';
+import { gateway } from './gateway.mjs';
 import { senderAddress, previewSender } from '../app/sender.mjs';
 import { accounts } from './account.mjs';
 import { secrets } from './security.mjs';
@@ -37,36 +37,27 @@ export async function send(email, pin) {
   });
   if (!response.ok) throw Error('Mail delivery failed');
 }
-let db;
 export function backend() {
-  const url = process.env.SC_DATABASE_URL;
-  if (!url || process.env.VERCEL_ENV === 'production') throw Error('Preview unavailable');
-  const connection = new URL(url);
-  const local = !process.env.VERCEL && connection.hostname === '127.0.0.1';
-  const pooler = process.env.SC_POOLER_HOST?.trim();
-  if (pooler && !local) {
-    const project = connection.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/)?.[1];
-    if (!project || !/^aws-\d+-eu-west-2\.pooler\.supabase\.com$/.test(pooler))
-      throw Error('Check the shared pooler settings.');
-    connection.hostname = pooler;
-    connection.port = '6543';
-    connection.username += '.' + project;
-  }
-  db ??= postgres(connection.toString(), {
-    ssl: local ? false : { rejectUnauthorized: true },
-    max: 2,
-    prepare: false,
-    connect_timeout: 6,
-    idle_timeout: 12,
-    onnotice: () => {},
+  const local = !process.env.VERCEL && process.env.SC_SUPABASE_URL?.startsWith('http://127.0.0.1:');
+  if (
+    !local &&
+    (process.env.VERCEL_ENV !== 'preview' ||
+      process.env.VERCEL_GIT_COMMIT_REF !== 'preview/statement-check-02a')
+  )
+    throw Error('Preview unavailable');
+  const { rpc, ready } = gateway({
+    url: process.env.SC_SUPABASE_URL,
+    publishable: process.env.SC_PUBLISHABLE_KEY,
+    key: process.env.SC_GATEWAY_KEY,
+    local,
   });
   return {
-    db,
+    ready,
     service: accounts({
-      db,
+      rpc,
       keys: secrets(process.env.SC_ID_KEY, process.env.SC_VAULT_KEY),
       send,
-      allowPlus: process.env.SC_PLUS_PREVIEW === '1' && (local || process.env.VERCEL_ENV === 'preview'),
+      allowPlus: process.env.SC_PLUS_PREVIEW === '1',
     }),
   };
 }

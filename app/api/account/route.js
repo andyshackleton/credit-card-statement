@@ -15,25 +15,13 @@ function json(body, status = 200) {
 export async function GET() {
   // Only readiness information, never environment values, user data or exception details.
   try {
-    const { db } = backend();
-    await db`select id from statement_preview.members limit 0`;
+    const { ready } = backend();
+    await ready();
     return json({ history: true, email: Boolean(process.env.RESEND_API_KEY) });
   } catch (error) {
-    // Never log the exception, connection string or request data.
-    const reason = [
-      'ENETUNREACH',
-      'ECONNREFUSED',
-      'ENOTFOUND',
-      'ETIMEDOUT',
-      'CONNECT_TIMEOUT',
-      '28P01',
-      'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-      'SELF_SIGNED_CERT_IN_CHAIN',
-      '42501',
-      'XX000',
-    ].includes(error.code)
-      ? error.code
-      : 'configuration';
+    const reason = [401, 403, 404, 503].includes(error.status)
+      ? 'gateway ' + error.status
+      : 'configuration or transport';
     console.warn('Statement Check readiness', reason);
     return json({ history: false, email: Boolean(process.env.RESEND_API_KEY) }, 503);
   }
