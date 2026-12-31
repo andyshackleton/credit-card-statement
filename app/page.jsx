@@ -25,10 +25,12 @@ import { Journey, initialModel } from './Journey';
 import Report from './Report';
 import './style.css';
 import './journey.css';
+import './editions.css';
 const faq = [
   {
     title: 'Is it free?',
-    content: 'Yes. You can check your statement, compare repayments and save your report for free.',
+    content:
+      'Free lets you check as many statements as you like, one at a time. Both My Progress and My Plan are included. Plus adds monthly history, saved scenarios and multi-card comparisons. Pricing is proposed and the preview is free.',
   },
   {
     title: 'Where do I find my statement?',
@@ -43,12 +45,17 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'The PDF is read in this browser. Statement Check doesn’t upload the file or save the results. Close the report or refresh the page to clear the figures.',
+      'We read PDFs in this browser. Closing the report or refreshing clears the session. Files you choose to download stay wherever you save them. Free report exports are unencrypted. Plus history files use a password you choose.',
   },
   {
-    title: 'Can I track my own progress over six months?',
+    title: 'How do I return next month?',
     content:
-      'My Progress and My Plan show six fictional statements. You can check your own PDF and compare repayments now. Save a report to your device to refer back to it next month. We don’t keep your history.',
+      'In Plus, save a password-protected history file for each card. Next month, open the new PDF and load the file for that card. Save an updated copy each time. We can’t recover a lost password or file.',
+  },
+  {
+    title: 'Will you tell me what to pay?',
+    content:
+      'No. My Plan shows estimates based on the amounts or dates you enter. We don’t recommend payments, financial products or debt solutions. You can find free debt advice through the GOV.UK link here.',
   },
   {
     title: 'What if a figure is missing?',
@@ -77,7 +84,13 @@ export default function App() {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(''),
     [drag, setDrag] = useState(false);
-  const [initialExtra, setInitialExtra] = useState(25);
+  const [plus, setPlus] = useState(false);
+  const [reportPlus, setReportPlus] = useState(false);
+  function switchTier(next, tab = view) {
+    setPlus(next);
+    setModel((prev) => ({ ...prev, month: initialModel.month }));
+    jump(tab);
+  }
   const [view, setView] = useState('progress');
   const [model, setModel] = useState(initialModel);
   function jump(tab) {
@@ -131,8 +144,8 @@ export default function App() {
       }
     });
   }
-  function sample(where = 'overview', extra = 25) {
-    setInitialExtra(extra);
+  function sample(where = 'overview') {
+    setReportPlus(where === 'cards');
     setData(example);
     go(where);
   }
@@ -157,9 +170,9 @@ export default function App() {
     setError('');
     try {
       const d = await readPDF(f, setBusy);
-      setInitialExtra(25);
+      setReportPlus(['plus', 'cards'].includes(destination.current));
       setData(d);
-      go(destination.current);
+      go(destination.current === 'plus' ? 'overview' : destination.current);
     } catch (e) {
       setError(
         /^(Choose|This file|No statement|We couldn)/.test(e.message)
@@ -180,6 +193,7 @@ export default function App() {
     repay = () => jump('plan');
   const links = [
     ['How it works', FileSearch, how],
+    ['Free & Plus', WalletCards, () => go('home', 'repayments')],
     ['My Progress', ChartSpline, progress],
     ['My Plan', CalendarDays, repay],
     ['Guides & tools', BookOpen, guides],
@@ -187,11 +201,13 @@ export default function App() {
   useEffect(() => {
     function followLink() {
       const hash = location.hash.slice(1);
-      if (hash === 'plan' || hash === 'repayments') repay();
-      if (hash === 'progress') progress();
+      if (hash === 'free' || hash === 'plus') switchTier(hash === 'plus', 'progress');
+      if (hash === 'plan' || hash === 'repayments') switchTier(true, 'plan');
+      if (hash === 'progress') switchTier(true, 'progress');
       if (hash === 'examples') sample();
       if (hash === 'guides' || hash === 'ownership' || hash === 'how-it-works')
         setModal({ guides: 'guides', ownership: 'privacy', 'how-it-works': 'how' }[hash]);
+      if (hash === 'multiple') sample('cards');
       if (hash === 'questions') go('home', 'faq');
       if (hash === 'brand' || hash === 'demo') go('home');
     }
@@ -202,13 +218,13 @@ export default function App() {
   const primary = (
     <Button className="cta" size="lg" onClick={choose}>
       <FolderOpen size={19} />
-      Choose statement PDF
+      Check my PDF for free
     </Button>
   );
   const sampleBtn = (
-    <Button size="lg" variant="secondary" className="alt" onClick={progress}>
+    <Button size="lg" variant="secondary" className="alt" onClick={() => switchTier(false, 'progress')}>
       <ChartSpline size={18} />
-      Explore sample
+      Free vs Plus
     </Button>
   );
   return (
@@ -278,16 +294,16 @@ export default function App() {
               <div className="copy">
                 <div className="eyebrow">
                   <WalletCards />
-                  Free UK statement checker
+                  UK credit card statements
                 </div>
                 <h1>
-                  Take control of your
+                  Understand your
                   <br />
-                  credit card <em>debt.</em>
+                  credit card <em>spending.</em>
                 </h1>
                 <p>
-                  Making payments but barely seeing your balance move? Check each statement to see what
-                  changed, what interest cost you and when you could be debt-free.
+                  See why your balance changed and what you paid in interest. Explore different payments for
+                  free, or track your progress month by month with Plus.
                 </p>
                 <div className="actions">
                   {primary}
@@ -303,12 +319,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <Illustration
-                open={() => {
-                  setModel((prev) => ({ ...prev, month: initialModel.month }));
-                  progress();
-                }}
-              />
+              <Illustration open={() => switchTier(true, 'progress')} />
             </section>
             <section className="repay" id="repayments" tabIndex={-1}>
               <div className="wrap">
@@ -318,21 +329,11 @@ export default function App() {
                   model={model}
                   update={setModel}
                   report={() => sample()}
-                  choose={() => choose('overview')}
+                  plus={plus}
+                  switchTier={switchTier}
+                  cards={() => sample('cards')}
+                  choose={() => choose(plus ? 'plus' : 'overview')}
                 />
-                <div className="moreCards" id="multiple" tabIndex={-1}>
-                  <WalletCards />
-                  <div>
-                    <strong>Paying off more than one card?</strong>
-                    <p>Compare which card to pay off first using the same monthly budget.</p>
-                  </div>
-                  <Button className="cta compact" onClick={() => choose('cards')}>
-                    Choose first PDF
-                  </Button>
-                  <Button className="alt compact" variant="secondary" onClick={() => sample('cards')}>
-                    Try two sample cards
-                  </Button>
-                </div>
               </div>
             </section>
             <section className="questions wrap" id="faq" tabIndex={-1}>
@@ -373,6 +374,7 @@ export default function App() {
                 [
                   ['Home', Home, () => go('home')],
                   ['Choose statement PDF', FolderOpen, choose],
+                  ['Compare Free and Plus', WalletCards, () => go('home', 'repayments')],
                   ['December sample report', FileText, () => sample()],
                 ],
               ],
@@ -382,7 +384,7 @@ export default function App() {
                   ['My Progress · Sample', ChartSpline, progress],
                   ['My Plan · Sample', CalendarDays, repay],
                   ['Compare monthly payments', ChartSpline, () => choose('repayments')],
-                  ['Compare multiple cards', WalletCards, () => go('home', 'multiple')],
+                  ['Multiple cards · Plus preview', WalletCards, () => choose('cards')],
                 ],
               ],
               [
@@ -404,7 +406,8 @@ export default function App() {
                 <button onClick={progress}>My Progress · Sample</button>
                 <button onClick={repay}>My Plan · Sample</button>
                 <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
-                <button onClick={() => go('home', 'multiple')}>Compare multiple cards</button>
+                <button onClick={() => go('home', 'repayments')}>Free &amp; Plus</button>
+                <button onClick={() => sample('cards')}>Two-card sample · Plus</button>
               </div>
               <GuideGroups />
             </div>
@@ -419,7 +422,8 @@ export default function App() {
         </>
       ) : (
         <Report
-          initialExtra={initialExtra}
+          initialPlus={reportPlus}
+          explorePlus={() => switchTier(true, 'progress')}
           key={data.comparison?.textHash ?? 'example'}
           data={data}
           page={page}
@@ -488,13 +492,13 @@ export default function App() {
                   [FileSearch, 'Find your statement', faq[1].content],
                   [
                     FileCheck2,
-                    'Check the figures',
+                    'My Progress',
                     'Choose one unlocked, text-based PDF (up to 15 MB and 30 pages). We’ll show your balance, charges and payment date with page references.',
                   ],
                   [
                     ChartSpline,
-                    'Compare repayments',
-                    'Change your monthly payment or set a target number of months. For several cards, open Repayments and add a statement for each card.',
+                    'My Plan',
+                    'Compare payment amounts and dates you choose. Free covers one statement. In the Plus preview you can add months, save a scenario and compare cards.',
                   ],
                 ].map(([Icon, label, copy]) => (
                   <section key={label}>

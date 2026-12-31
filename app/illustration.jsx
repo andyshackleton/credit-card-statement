@@ -57,7 +57,7 @@ export function Illustration({ open }) {
       >
         <span className="spread over">
           <span>December balance</span>
-          <span className="example">Sample</span>
+          <span className="example">Plus sample</span>
         </span>
         <span className="spread total">
           <strong>
@@ -104,7 +104,7 @@ export function Illustration({ open }) {
           ))}
         </span>
         <span className="spread sparkLink">
-          Why did my balance go up in December?
+          Explore six months with Plus
           <ArrowRight size={17} />
         </span>
       </button>

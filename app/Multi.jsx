@@ -1,4 +1,3 @@
-import { defaultBudget } from './report-data.mjs';
 import { useRef, useState } from 'react';
 import { comparisonCard, compareRepayments } from '../public/card-comparison.mjs';
 import { example, secondExample } from './sample.mjs';
@@ -44,7 +43,7 @@ function Strategy({ name, outcome }) {
           </div>
         </>
       ) : (
-        <p>This budget would take more than 50 years in the model. Try a larger amount.</p>
+        <p>This scenario exceeds the 50-year estimate.</p>
       )}
     </section>
   );
@@ -54,9 +53,8 @@ export function Multi({ data, choose, single }) {
   const [reports, setReports] = useState(() => (sample ? [example, secondExample] : [data]));
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(''),
-    [customBudget, setBudget] = useState(sample ? '375' : null);
-  const defaults = defaultBudget(reports),
-    budget = customBudget ?? String(defaults.amount);
+    [customBudget, setBudget] = useState(sample ? '375' : '');
+  const budget = customBudget;
   const input = useRef(null);
   const cards = reports.map((report, i) => check(report, i, sample));
   const minimum = cards.reduce((n, c) => n + Math.round((c.minimum?.value || 0) * 100), 0) / 100;
@@ -68,8 +66,6 @@ export function Multi({ data, choose, single }) {
     Number.isSafeInteger(Math.round(Number(budget) * 100));
   const high = ready && compareRepayments(cards, Number(budget), 'avalanche');
   const low = ready && compareRepayments(cards, Number(budget), 'snowball');
-  const difference =
-    ready && high.months && low.months ? Math.round((low.interest - high.interest) * 100) / 100 : null;
   async function add(file) {
     if (!file || busy) return;
     setBusy('Reading PDF…');
@@ -93,7 +89,7 @@ export function Multi({ data, choose, single }) {
         <WalletCards />
         {sample ? 'Two sample cards' : 'Your cards'}
       </div>
-      <h2>Which card could you clear first?</h2>
+      <h2>How do the two scenarios compare?</h2>
       <p>
         Compare paying extra towards the smallest balance or the highest rate. Both plans cover each card’s
         minimum first, using the same total monthly budget.
@@ -187,33 +183,7 @@ export function Multi({ data, choose, single }) {
                 : 'Add a second eligible card to compare the two approaches.'}
             </p>
           )}
-          {valid && !sample && (
-            <p className="hint">
-              {customBudget === null ? (
-                defaults.useRecent ? (
-                  'Starting with your recent payments combined.'
-                ) : (
-                  'Starting with the combined minimum payments.'
-                )
-              ) : (
-                <button className="link" onClick={() => setBudget(null)}>
-                  Reset to {gbp(defaults.amount)} a month
-                </button>
-              )}
-            </p>
-          )}
-          <p role="status">
-            {difference !== null
-              ? difference === 0
-                ? 'Both plans have the same estimated interest.'
-                : (difference > 0 ? 'Highest rate first' : 'Smallest balance first') +
-                  ' costs ' +
-                  gbp(Math.abs(difference), true) +
-                  ' less in estimated interest.'
-              : valid
-                ? 'The combined minimum is ' + gbp(minimum) + '.'
-                : ''}
-          </p>
+          <p role="status">{valid ? 'Combined minimum shown on the statements · ' + gbp(minimum) : ''}</p>
         </div>
       </div>
       {ready && (

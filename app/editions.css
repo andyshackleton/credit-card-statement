@@ -1,0 +1,461 @@
+.demoWrap {
+  outline: none;
+  scroll-margin-top: -8px;
+}
+.editions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 0 0 18px;
+}
+.editions button {
+  border-radius: 21px;
+  border: 1px solid #dfd5e7;
+  background: #faf8fc;
+  padding: 20px 28px;
+  text-align: left;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 0.96rem;
+}
+.editions button:hover {
+  border-color: #b58bc8;
+}
+.editions button[aria-pressed='true'] {
+  box-shadow: 0 0 0 1px var(--accent);
+  background: #fff;
+  border-color: var(--accent);
+}
+.editions button strong {
+  font-size: 1.47rem;
+  color: var(--foreground);
+  letter-spacing: -0.045em;
+  line-height: 1.28;
+}
+.editions button em {
+  font: inherit;
+  color: var(--accent);
+}
+.editions b {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.editions svg {
+  color: #b8acc2;
+}
+.editions button[aria-pressed='true'] svg {
+  fill: var(--accent);
+  color: white;
+}
+.flow {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0 30px;
+  font-size: 0.93rem;
+}
+.flow i {
+  display: block;
+  border-radius: 10px;
+  height: 16px;
+  margin-top: 6px;
+  background: linear-gradient(105deg, #a365c2, #743692);
+}
+.flow > div + div i {
+  background: #caa7df;
+}
+.singleMonth h3 {
+  margin-top: 15px;
+}
+.singleMonth .addEarlier {
+  font-weight: 540;
+  font-size: 0.925rem;
+  white-space: normal;
+  text-align: left;
+}
+.sampleTotals {
+  display: flex;
+  justify-content: space-around;
+  background: #f8f5fa;
+  border-radius: 16px;
+  padding: 16px;
+  margin: 0 0 20px;
+}
+.sampleTotals div {
+  text-align: center;
+  display: grid;
+  gap: 3px;
+}
+.sampleTotals span {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+.sampleTotals strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+.planInputs .goalMath {
+  margin-top: 14px;
+  font-size: 0.94rem;
+}
+.plusInvite,
+.historyStrip {
+  margin: 0 0 30px;
+  background: #f3edf8;
+  padding: 21px 26px;
+  border-radius: 18px;
+  font-size: 0.95rem;
+}
+.plusInvite,
+.historyHead,
+.historyLinks,
+.passFields,
+.historyHead strong,
+.historyLinks button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.historyLinks {
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.historyHead strong,
+.historyLinks button {
+  gap: 7px;
+}
+.plusInvite,
+.historyHead {
+  justify-content: space-between;
+}
+.plusInvite p {
+  margin-right: auto;
+  max-width: 760px;
+}
+.plusInvite strong,
+.historyHead strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+}
+.plusInvite strong {
+  display: block;
+}
+.plusInvite button {
+  white-space: nowrap;
+}
+.historyStrip p {
+  margin: 3px 0 0;
+}
+.historyStrip .period,
+.historyStrip .historyLinks,
+.historyStrip p[role] {
+  margin-top: 16px;
+}
+.historyStrip .period {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.monthScroll {
+  overflow: auto;
+  max-height: 300px;
+  margin: 16px 0;
+}
+.monthScroll table {
+  background: white;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-radius: 12px;
+  border-spacing: 0;
+}
+.monthScroll th,
+.monthScroll td {
+  text-align: right;
+  white-space: nowrap;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+.monthScroll th:first-child {
+  text-align: left;
+}
+.monthScroll th {
+  font-weight: 550;
+}
+.monthScroll caption {
+  text-align: left;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 7px;
+}
+.transfer {
+  border-top: 1px solid #dfd3eb;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.transfer > label {
+  display: block;
+  margin: 12px 0;
+}
+.transfer input {
+  max-width: 100%;
+  min-width: 0;
+}
+.passFields {
+  margin-top: 16px;
+}
+.passFields > div {
+  width: min(300px, 100%);
+}
+.historyStrip [role='alert'] {
+  color: #882745;
+}
+.plusInvite button:disabled {
+  opacity: 0.6;
+}
+@media (min-width: 991px) and (max-width: 1310px) {
+  .top nav button svg {
+    display: none;
+  }
+  .top nav {
+    gap: 18px;
+  }
+  .top {
+    gap: 14px;
+  }
+}
+@media (min-width: 991px) and (max-width: 1080px) {
+  .top nav {
+    gap: 13px;
+  }
+  .top nav button {
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 990px) {
+  .editions button {
+    padding: 17px;
+  }
+  .editions button strong {
+    font-size: 1.24rem;
+  }
+  .editions button {
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 840px) {
+  .editions {
+    gap: 10px;
+    margin: 0 0 12px;
+  }
+  .editions button {
+    padding: 14px;
+  }
+  .editions button span:nth-child(2) {
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+  .editions button b {
+    font-size: 0.8rem;
+  }
+  .editions button strong {
+    font-size: 1.1rem;
+  }
+  .editions svg {
+    width: 18px;
+  }
+  .plusInvite,
+  .historyHead,
+  .passFields {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .passFields > div {
+    width: 100%;
+  }
+  .plusInvite,
+  .historyStrip {
+    padding: 18px;
+  }
+  .sampleTotals {
+    padding: 13px;
+    gap: 8px;
+  }
+  .sampleTotals strong {
+    font-size: 1rem;
+  }
+  .sampleTotals span {
+    font-size: 0.81rem;
+  }
+}
+@media (max-width: 580px) {
+  .editions {
+    margin-inline: -2.4vw;
+    gap: 9px;
+  }
+  .editions button {
+    padding: 12px;
+    border-radius: 16px;
+    gap: 6px;
+    grid-template-rows: auto 1fr auto;
+  }
+  .editions button strong {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  .editions button em {
+    font-size: 1.22rem;
+    letter-spacing: -0.03em;
+  }
+  .editions button b {
+    font-size: 0.78rem;
+    line-height: 1.36;
+  }
+  .editions button span:nth-child(2) {
+    font-size: 0.82rem;
+  }
+  .sampleTotals {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 12px 15px;
+  }
+  .sampleTotals div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sampleTotals strong {
+    font-size: 0.94rem;
+  }
+  .singleMonth .eyebrow {
+    display: none;
+  }
+  .singleMonth h3 {
+    margin-top: 0;
+  }
+  .singleMonth .addEarlier {
+    font-size: 0.84rem;
+    gap: 5px;
+  }
+  .flow {
+    margin: 13px 0 16px;
+    gap: 10px;
+  }
+  .flow i {
+    height: 10px;
+  }
+  .report .tabs {
+    gap: 18px;
+    justify-content: center;
+  }
+  .report .tabs button {
+    font-size: 0.9rem;
+  }
+  .reportTools button {
+    max-width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .editions button {
+    padding: 10px;
+  }
+  .editions button span:nth-child(2) {
+    font-size: 0.77rem;
+  }
+  .editions button b {
+    font-size: 0.74rem;
+  }
+  .singleMonth .addEarlier svg:first-child {
+    display: none;
+  }
+}
+@media print {
+  .plusInvite,
+  .transfer,
+  .historyLinks,
+  .historyStrip button {
+    display: none;
+  }
+  .monthScroll {
+    max-height: none;
+    overflow: visible;
+  }
+}
+.monthlyCompare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 34px;
+  align-items: center;
+  background: white;
+  padding: 20px 24px;
+  margin: 18px 0;
+  border-radius: 16px;
+}
+.monthlyCompare strong {
+  font-size: 1.3rem;
+  letter-spacing: -0.025em;
+}
+.monthlyCompare dl {
+  margin: 12px 0 0;
+  font-size: 0.92rem;
+}
+.monthlyCompare dd {
+  margin: 0;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+}
+.monthlyBars {
+  margin: 8px 0;
+  height: 160px;
+}
+.monthlyBars button {
+  font-size: 0.84rem;
+  justify-content: center;
+  min-width: 0;
+}
+.columnSpace {
+  display: block;
+  width: 100%;
+  height: 72%;
+  position: relative;
+}
+.columnSpace span {
+  display: block;
+  position: absolute;
+  height: 1px;
+  background: #d7c8df;
+  width: 100%;
+}
+.columnSpace i {
+  position: absolute;
+  display: block;
+  max-width: 52px;
+  margin: auto;
+  left: 0;
+  right: 0;
+}
+.monthlyCompare button:disabled {
+  opacity: 0.55;
+}
+.historyStrip summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+@media (max-width: 760px) {
+  .monthlyCompare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .monthlyBars {
+    height: 136px;
+  }
+  .monthlyBars button {
+    font-size: 0.75rem;
+  }
+  .monthlyBars b {
+    line-height: 1.15;
+  }
+}

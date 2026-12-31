@@ -118,6 +118,8 @@ function Figures({ data }) {
   );
 }
 import { Multi } from './Multi';
+import { HistoryPanel } from './HistoryPanel';
+import { summarise } from './history.mjs';
 import { Download, FolderOpen, BookOpen, X, WalletCards } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -162,7 +164,7 @@ function SaveReport({ data, dialogRef: ref }) {
             <X size={20} />
           </Button>
           <h2 id="saveTitle">Save your report</h2>
-          <p>Print the current view or download the figures from the first statement.</p>
+          <p>Print this view or download the main statement figures. These exports are unencrypted.</p>
           <nav>
             <button
               onClick={() => {
@@ -187,15 +189,36 @@ function SaveReport({ data, dialogRef: ref }) {
     </>
   );
 }
-export default function Report({ data, page, navigate, choose, guides, initialExtra }) {
+export default function Report({
+  data: initialData,
+  page,
+  navigate,
+  choose,
+  guides,
+  initialPlus,
+  explorePlus,
+}) {
+  const [data, setData] = useState(initialData);
+  const [rows, setRows] = useState(() => [summarise(initialData)].filter(Boolean));
+  const [plus, setPlus] = useState(initialPlus);
+  const [saved, setSaved] = useState(null);
+  const [revision, setRevision] = useState(0);
+  function replace(report) {
+    setSingle(null);
+    setData(report);
+  }
+  function compareCards() {
+    setPlus(true);
+    navigate('cards');
+  }
   const saveDialog = useRef(null);
   const [single, setSingle] = useState(null);
   const sample = data === example;
   const plan = page !== 'overview',
     multi = page === 'cards';
   const tabs = [
-    ['overview', 'Statement', ReceiptText],
-    ['repayments', 'Repayments', ChartSpline],
+    ['overview', 'My Progress', ReceiptText],
+    ['repayments', 'My Plan', ChartSpline],
   ];
   return (
     <>
@@ -204,7 +227,8 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
           <div>
             <div className="eyebrow">
               <FileCheck2 />
-              {sample ? 'Sample report' : 'Your report'}
+              {plus ? 'Statement Check Plus · Preview' : 'Statement Check Free'}
+              {sample ? ' · Sample' : ''}
             </div>
             <h1>
               {multi
@@ -254,6 +278,38 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
             </button>
           ))}
         </nav>
+        {!multi && (!plus || sample) && (
+          <div className="plusInvite">
+            <p>
+              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
+              {sample
+                ? 'See the same December figures in the Plus demo.'
+                : 'Add statements and keep a password-protected history file. No charge in this preview.'}
+            </p>
+            <Button
+              className="alt compact"
+              variant="secondary"
+              onClick={sample ? explorePlus : () => setPlus(true)}
+            >
+              {sample ? 'See Plus sample' : 'Try Plus'}
+            </Button>
+          </div>
+        )}
+        <div hidden={plan}>
+          {plus && !sample && (
+            <HistoryPanel
+              data={data}
+              replace={replace}
+              rows={rows}
+              update={setRows}
+              saved={saved}
+              setSaved={(v) => {
+                setSaved(v);
+                setRevision((n) => n + 1);
+              }}
+            />
+          )}
+        </div>
         {data.conflicts.length > 0 && (
           <p className="conflict" role="alert">
             Check your statement. We found different values for{' '}
@@ -277,9 +333,9 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
             <Button className="cta" onClick={() => navigate('repayments')}>
               Compare repayments
             </Button>
-            <button className="link inline" onClick={() => navigate('cards')}>
+            <button className="link inline" onClick={compareCards}>
               <WalletCards size={18} />
-              Compare multiple cards
+              {plus ? 'Compare multiple cards' : 'Compare cards · Plus preview'}
             </button>
           </div>
           <Purchase data={data} />
@@ -289,22 +345,55 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
             <button onClick={() => navigate('repayments')} aria-pressed={!multi}>
               One card
             </button>
-            <button onClick={() => navigate('cards')} aria-pressed={multi}>
-              Multiple cards
+            <button onClick={compareCards} aria-pressed={multi}>
+              {plus ? 'Multiple cards' : 'Multiple · Plus'}
             </button>
           </div>
           <div hidden={multi}>
-            <Plan data={data} onEstimate={setSingle} standalone initialExtra={initialExtra} />
+            <Plan
+              key={(data.comparison?.textHash || 'sample') + revision}
+              data={data}
+              onEstimate={setSingle}
+              standalone
+              initialExtra={0}
+              saved={saved}
+            />
+            {plus && !sample && rows.length > 0 && (
+              <div className="plusInvite">
+                <p>
+                  <strong>
+                    {saved != null
+                      ? 'Saved scenario · ' + gbp(saved / 100) + '/month'
+                      : 'Keep a payment scenario'}
+                  </strong>{' '}
+                  Save your chosen amount here, then download your history in My Progress to keep it for next
+                  month.
+                </p>
+                {saved != null && (
+                  <button className="link" onClick={() => setRevision((n) => n + 1)}>
+                    Load amount
+                  </button>
+                )}
+                <Button
+                  className="alt compact"
+                  variant="secondary"
+                  disabled={!single || saved === Math.round(single.payment * 100)}
+                  onClick={() => setSaved(Math.round(single.payment * 100))}
+                >
+                  {single ? 'Save ' + gbp(single.payment) + '/month' : 'Save scenario'}
+                </Button>
+              </div>
+            )}
           </div>
           <div hidden={!multi}>
-            <Multi single={single} data={data} choose={choose} />
+            <Multi key={data.comparison?.textHash || 'sample'} single={single} data={data} choose={choose} />
           </div>
         </div>
         <div className="reportFoot">
           <p className="notice">
             {sample
               ? 'These are example figures from fictional statements.'
-              : 'Check the figures and dates against your PDF. Closing or refreshing clears this report.'}
+              : 'Check figures against your PDF. Estimates are for comparison only. We don’t give personal financial advice. Closing or refreshing clears this report.'}
           </p>
           <button className="link inline" onClick={guides}>
             <BookOpen size={18} />
@@ -323,7 +412,7 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
         ])}
         groups={[
           [
-            'Statement',
+            'My Progress',
             [
               ['Statement breakdown', ReceiptText, () => navigate('overview')],
               ['Save report', Download, () => saveDialog.current.showModal()],
@@ -331,10 +420,10 @@ export default function Report({ data, page, navigate, choose, guides, initialEx
             ],
           ],
           [
-            'Repayments',
+            'My Plan',
             [
               ['One card', ChartSpline, () => navigate('repayments')],
-              ['Multiple cards', WalletCards, () => navigate('cards')],
+              [plus ? 'Multiple cards' : 'Multiple cards · Plus preview', WalletCards, compareCards],
             ],
           ],
           ['Help', [['Guides & tools', BookOpen, guides]]],

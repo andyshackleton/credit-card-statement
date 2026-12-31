@@ -62,7 +62,15 @@ export function Chart({ a, b, base, pay }) {
     </div>
   );
 }
-export function Plan({ data = example, standalone = false, onEstimate, choose, more, initialExtra = 25 }) {
+export function Plan({
+  data = example,
+  standalone = false,
+  onEstimate,
+  choose,
+  more,
+  initialExtra = 0,
+  saved = null,
+}) {
   const sample = data === example,
     m = data.metrics,
     balance = m.balance?.value,
@@ -101,7 +109,20 @@ export function Plan({ data = example, standalone = false, onEstimate, choose, m
     );
   return (
     <CalculatorPanel
-      {...{ balance, minimum, rate, basis, sample, standalone, choose, more, initialExtra, due, onEstimate }}
+      {...{
+        balance,
+        minimum,
+        rate,
+        basis,
+        sample,
+        standalone,
+        choose,
+        more,
+        initialExtra,
+        saved,
+        due,
+        onEstimate,
+      }}
     />
   );
 }
@@ -115,12 +136,13 @@ function CalculatorPanel({
   choose,
   more,
   initialExtra,
+  saved,
   due,
   onEstimate,
 }) {
   const one = paymentForMonths(balance, rate, 1, basis);
   minimum = Math.min(minimum, one);
-  const start = sample ? 350 : minimum;
+  const start = sample ? 350 : saved == null ? '' : saved / 100;
   const [base, setBase] = useState(String(start)),
     [extra, setExtra] = useState(initialExtra),
     [goal, setGoal] = useState(false),
@@ -163,10 +185,10 @@ function CalculatorPanel({
           {sample ? 'Repayment example' : 'Compare repayments'}
         </div>
         {standalone ? (
-          <h2>{goal ? 'When could you clear it?' : 'What if you paid more?'}</h2>
+          <h2>{goal ? 'When could you clear it?' : 'How do payments compare?'}</h2>
         ) : (
           <h2>
-            What if you paid <em>a little more?</em>
+            Compare <em>payments.</em>
           </h2>
         )}
         {!standalone && (
@@ -183,7 +205,9 @@ function CalculatorPanel({
               inputMode="decimal"
               onChange={(e) => setBase(e.currentTarget.value)}
               error={
-                !valid ? 'Enter an amount between ' + gbp(minimum) + ' and ' + gbp(one) + '.' : undefined
+                base && !valid
+                  ? 'Enter an amount between ' + gbp(minimum) + ' and ' + gbp(one) + '.'
+                  : undefined
               }
             />
           </div>
@@ -277,12 +301,12 @@ function CalculatorPanel({
           <>
             <div className="summary" aria-live="polite">
               <div>
-                <span>Estimated interest saved</span>
-                <strong>{gbp(a.interest - b.interest, true)}</strong>
+                <span>{pay === n ? 'Estimated interest' : 'Interest difference'}</span>
+                <strong>{gbp(pay === n ? a.interest : a.interest - b.interest, true)}</strong>
               </div>
               <div>
-                <span>Time saved</span>
-                <strong>{months(time)}</strong>
+                <span>{pay === n ? 'Estimated time' : 'Time difference'}</span>
+                <strong>{months(pay === n ? a.months : time)}</strong>
               </div>
             </div>
             <Chart {...{ a, b, base: n, pay }} />
@@ -290,26 +314,28 @@ function CalculatorPanel({
               {[
                 [n, a],
                 [pay, b],
-              ].map(([payment, item], i) => (
-                <div key={i}>
-                  <b>{gbp(payment)}/mo</b>
-                  <span>{months(item.months)}</span>
-                  <span>{gbp(item.interest, true)} interest</span>
-                </div>
-              ))}
+              ]
+                .slice(0, pay === n ? 1 : 2)
+                .map(([payment, item], i) => (
+                  <div key={i}>
+                    <b>{gbp(payment)}/mo</b>
+                    <span>{months(item.months)}</span>
+                    <span>{gbp(item.interest, true)} interest</span>
+                  </div>
+                ))}
             </div>
           </>
         ) : (
           <p role="status">
             {!valid
-              ? 'Check your starting payment to see the comparison.'
+              ? 'Enter a monthly payment to see the estimate. You choose the figures.'
               : b.status === 'complete'
                 ? 'The higher payment could clear this balance in ' +
                   months(b.months) +
                   '. The starting payment would not clear it within 50 years.'
                 : a.status === 'no-progress'
-                  ? 'This starting payment would not cover the estimated interest. Try a higher figure to compare.'
-                  : 'This estimate exceeds 50 years. Try a larger starting payment.'}
+                  ? 'This starting payment would not cover the estimated interest.'
+                  : 'This estimate exceeds 50 years.'}
           </p>
         )}
         {standalone && valid && (
@@ -317,19 +343,21 @@ function CalculatorPanel({
             {[
               [a, 'Starting payment'],
               [b, 'Adjusted payment'],
-            ].map(([plan, label]) => (
-              <div key={label}>
-                <b>{label}</b>
-                {plan.months ? (
-                  <>
-                    <span>Clear by {finish(plan.months)}</span>
-                    <span>{gbp(plan.total, true)} total</span>
-                  </>
-                ) : (
-                  <span>Beyond the estimate</span>
-                )}
-              </div>
-            ))}
+            ]
+              .slice(0, pay === n ? 1 : 2)
+              .map(([plan, label]) => (
+                <div key={label}>
+                  <b>{label}</b>
+                  {plan.months ? (
+                    <>
+                      <span>Clear by {finish(plan.months)}</span>
+                      <span>{gbp(plan.total, true)} total</span>
+                    </>
+                  ) : (
+                    <span>Beyond the estimate</span>
+                  )}
+                </div>
+              ))}
           </div>
         )}
       </div>

@@ -1,4 +1,15 @@
-import { ArrowRight, ChartSpline, CalendarDays, RotateCcw, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import {
+  ArrowRight,
+  ChartSpline,
+  CalendarDays,
+  RotateCcw,
+  ArrowDownRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Circle,
+  Files,
+  FileText,
+} from 'lucide-react';
 import { Button } from './arc/button/button';
 import { Chart, gbp } from './plan';
 import { history, original, forecast, monthName, forTarget } from './journey.mjs';
@@ -8,7 +19,7 @@ const december = history[latest];
 const opening = history[0].opening;
 const start = forecast(december, original.payment);
 
-function Progress({ month, select, plan, jump }) {
+function Progress({ month, select, plan, jump, plus, switchTier }) {
   const row = history[month];
   const change = row.closing - row.opening;
   const current = forecast(row, original.payment);
@@ -32,28 +43,61 @@ function Progress({ month, select, plan, jump }) {
   ][month];
   return (
     <div className="journeyGrid">
-      <div className="history">
-        <h3>{gbp(opening - december.closing)} less to pay off</h3>
-        <p>
-          From {gbp(opening)} at the start of July to {gbp(december.closing)} at the end of December.
-        </p>
-        <div className="bars" role="group" aria-label="Choose a statement by closing balance">
-          {history.map(({ name, closing }, i) => (
-            <button
-              type="button"
-              key={name}
-              aria-label={name + ' ' + gbp(closing)}
-              aria-pressed={month === i}
-              onClick={() => select(i)}
-            >
-              <span>{gbp(closing)}</span>
-              <i style={{ height: (72 * closing) / opening + '%' }} />
-              <b>{name.slice(0, 3)}</b>
-            </button>
-          ))}
+      {plus ? (
+        <div className="history">
+          <h3>{gbp(opening - december.closing)} less to pay off</h3>
+          <p>
+            From {gbp(opening)} at the start of July to {gbp(december.closing)} at the end of December.
+          </p>
+          <div className="bars" role="group" aria-label="Choose a statement by closing balance">
+            {history.map(({ name, closing }, i) => (
+              <button
+                type="button"
+                key={name}
+                aria-label={name + ' ' + gbp(closing)}
+                aria-pressed={month === i}
+                onClick={() => select(i)}
+              >
+                <span>{gbp(closing)}</span>
+                <i style={{ height: (72 * closing) / opening + '%' }} />
+                <b>{name.slice(0, 3)}</b>
+              </button>
+            ))}
+          </div>
+          <p className="hint">Select a month to see what changed.</p>
         </div>
-        <p className="hint">Select a month to see what changed.</p>
-      </div>
+      ) : (
+        <div className="history singleMonth">
+          <div className="eyebrow">
+            <FileText />
+            December 2026 · Sample
+          </div>
+          <h3>Why did my balance rise?</h3>
+          <p>
+            Your payment was {gbp(december.paid)}. Net spending and interest totalled{' '}
+            {gbp(december.spent + december.charges)}.
+          </p>
+          <div className="flow">
+            {[
+              ['Spending and interest', december.spent + december.charges],
+              ['Payment', december.paid],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <div className="spread">
+                  <span>{label}</span>
+                  <b>{gbp(value)}</b>
+                </div>
+                <i style={{ width: (100 * value) / (december.spent + december.charges) + '%' }} />
+              </div>
+            ))}
+          </div>
+          <button className="link addEarlier" onClick={() => switchTier(true)}>
+            <Files size={17} />
+            Add five earlier months with Plus
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
       <section className="detail" aria-live="polite">
         <div className="spread">
           <h3>{row.name}</h3>
@@ -77,27 +121,31 @@ function Progress({ month, select, plan, jump }) {
           ))}
         </dl>
         <p>
-          {insight}{' '}
-          {moved
-            ? 'At ' +
-              gbp(original.payment) +
-              ' a month, the estimated finish moved from ' +
-              previous.date +
-              ' to ' +
-              current.date +
-              '.'
-            : 'At ' + gbp(original.payment) + ' a month, you were on track for ' + current.date + '.'}
+          {plus ? (
+            <>
+              {insight}{' '}
+              {moved
+                ? 'At the same ' +
+                  gbp(original.payment) +
+                  ' a month, the estimated finish changed from ' +
+                  previous.date +
+                  ' to ' +
+                  current.date +
+                  '.'
+                : 'At ' + gbp(original.payment) + ' a month, the estimated finish was ' + current.date + '.'}
+            </>
+          ) : (
+            <>The statement shows a minimum payment of {gbp(december.minimum)} due on 25 January 2027.</>
+          )}
         </p>
-        {revised && (
+        {plus && revised && (
           <p className="revised">
-            With your updated plan of {gbp(plan.payment)} a month, you could finish in {estimate.date}.{' '}
-            {estimate.finish <= plan.target
-              ? 'That meets your target.'
-              : 'That’s later than your ' + monthName(plan.target) + ' target.'}
+            Your saved example of {gbp(plan.payment)} a month gives an estimated finish in {estimate.date}.
+            Your target is {monthName(plan.target)}.
           </p>
         )}
         <Button className="cta compact" onClick={() => jump('plan')}>
-          {month === latest ? 'Review my plan' : 'Review December’s plan'}
+          {month === latest ? 'Explore My Plan' : 'Explore December’s plan'}
           <ArrowRight size={17} />
         </Button>
       </section>
@@ -105,7 +153,7 @@ function Progress({ month, select, plan, jump }) {
   );
 }
 
-function MyPlan({ draft, edit, apply, plan }) {
+function MyPlan({ draft, edit, apply, plan, plus }) {
   const { payment, target } = draft;
   const estimate = forecast(december, payment);
   const gap = estimate.finish - target;
@@ -117,19 +165,30 @@ function MyPlan({ draft, edit, apply, plan }) {
       <div className="planInputs">
         <h3>When could I clear it?</h3>
         <p>
-          December ended at {gbp(december.closing)}. At {gbp(original.payment)} a month, the estimate moved
-          from {forecast(history[latest - 1], original.payment).date} to {start.date}.
+          {plus ? (
+            <>
+              At {gbp(original.payment)} a month, November’s balance gave a finish date of{' '}
+              {forecast(history[latest - 1], original.payment).date}. December’s gives {start.date}.
+            </>
+          ) : (
+            <>
+              Explore December’s {gbp(december.closing)} balance. Move the slider to see how the time and
+              interest change.
+            </>
+          )}
         </p>
-        <label className="spread target">
-          My target
-          <select value={target} onChange={(e) => edit({ ...draft, target: Number(e.target.value) })}>
-            {Array.from({ length: 10 }, (_, i) => i + 2).map((n) => (
-              <option key={n} value={n}>
-                {monthName(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {plus && (
+          <label className="spread target">
+            My target
+            <select value={target} onChange={(e) => edit({ ...draft, target: Number(e.target.value) })}>
+              {Array.from({ length: 10 }, (_, i) => i + 2).map((n) => (
+                <option key={n} value={n}>
+                  {monthName(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="spread rangeLabel">
           <label htmlFor="draft">Monthly payment</label>
           <output htmlFor="draft">{gbp(payment)}</output>
@@ -147,27 +206,26 @@ function MyPlan({ draft, edit, apply, plan }) {
           <span>£100</span>
           <span>£900</span>
         </div>
-        {payment === targetPayment ? (
-          <button className="link tryGoal" onClick={() => edit({ ...draft, payment: original.payment })}>
-            Compare with {gbp(original.payment)} a month <ArrowRight size={16} />
-          </button>
-        ) : (
-          <button className="link tryGoal" onClick={() => edit({ ...draft, payment: targetPayment })}>
-            Try {gbp(targetPayment)} for {monthName(target)} <ArrowRight size={16} />
-          </button>
+        {plus && (
+          <p className="goalMath">
+            For the selected date, the estimated fixed payment is {gbp(targetPayment)} a month, rounded up to
+            the nearest pound.
+          </p>
         )}
       </div>
       <section className="detail projection">
         <div aria-live="polite">
-          <p>Estimated debt-free date</p>
+          <p>Estimated finish date</p>
           <h3>{estimate.date}</h3>
           <p className="timing">
-            {gap === 0
-              ? 'On target'
-              : Math.abs(gap) +
-                ' month' +
-                (Math.abs(gap) === 1 ? '' : 's') +
-                (gap > 0 ? ' after target' : ' ahead of target')}{' '}
+            {!plus
+              ? estimate.months + ' months'
+              : gap === 0
+                ? 'On target'
+                : Math.abs(gap) +
+                  ' month' +
+                  (Math.abs(gap) === 1 ? '' : 's') +
+                  (gap > 0 ? ' after target' : ' ahead of target')}{' '}
             · {gbp(estimate.interest, true)} interest
           </p>
         </div>
@@ -183,7 +241,7 @@ function MyPlan({ draft, edit, apply, plan }) {
           </>
         )}
         <Button className="cta compact" onClick={apply}>
-          {changed ? 'Apply to sample plan' : 'Back to My Progress'}
+          {plus && changed ? 'Save sample scenario' : 'Back to My Progress'}
           <ArrowRight size={17} />
         </Button>
       </section>
@@ -191,7 +249,7 @@ function MyPlan({ draft, edit, apply, plan }) {
   );
 }
 
-export function Journey({ view, jump, model, update, report, choose }) {
+export function Journey({ view, jump, model, update, report, choose, plus, switchTier, cards }) {
   const { month, plan, draft } = model;
   const progress = view === 'progress';
   function change(values) {
@@ -201,79 +259,118 @@ export function Journey({ view, jump, model, update, report, choose }) {
     <>
       <div className="journeyTitle">
         <div className="eyebrow">
-          <CalendarDays />
-          Six sample statements · Jul – Dec 2026
+          <Files />
+          Statement Check Free &amp; Plus
         </div>
         <h2>
-          Is my balance going <em>down?</em>
+          One month or <em>the bigger picture?</em>
         </h2>
-        <p>
-          Each month, check what changed and see if you’re still on track. Try it with six statements from one
-          fictional card.
-        </p>
+        <p>Switch between Free and Plus using the same sample card. Both include My Progress and My Plan.</p>
       </div>
-      <div className="journey" id="journey" tabIndex={-1}>
-        <div className="journeyBar">
-          <div className="seg" role="group" aria-label="Six-month example">
-            <button aria-pressed={progress} onClick={() => jump('progress')}>
-              <ChartSpline size={17} />
-              My Progress
-            </button>
-            <button aria-pressed={!progress} onClick={() => jump('plan')}>
-              <CalendarDays size={17} />
-              My Plan
+      <div id="journey" tabIndex={-1} className="demoWrap">
+        <div className="editions" role="group" aria-label="Compare sample versions">
+          {[false, true].map((p) => {
+            const Marker = p === plus ? CheckCircle2 : Circle;
+            return (
+              <button key={String(p)} aria-pressed={plus === p} onClick={() => switchTier(p)}>
+                <span className="spread">
+                  <strong>
+                    Statement Check <em>{p ? 'Plus' : 'Free'}</em>
+                  </strong>
+                  <Marker size={22} />
+                </span>
+                <span>
+                  {p
+                    ? 'Track every month and save your plan.'
+                    : 'Check one statement at a time, as often as you like.'}
+                </span>
+                <b>{p ? 'Proposed · £2.99/mo or £24.99/yr' : '£0 · No account needed'}</b>
+              </button>
+            );
+          })}
+        </div>
+        <div className="journey">
+          <div className="journeyBar">
+            <div className="seg" role="group" aria-label="Sample features">
+              <button aria-pressed={progress} onClick={() => jump('progress')}>
+                <ChartSpline size={17} />
+                My Progress
+              </button>
+              <button aria-pressed={!progress} onClick={() => jump('plan')}>
+                <CalendarDays size={17} />
+                My Plan
+              </button>
+            </div>
+            <span>{plus ? 'Plus sample · Jul – Dec 2026' : 'Free sample · Dec 2026'}</span>
+          </div>
+          {progress ? (
+            <Progress
+              plus={plus}
+              switchTier={switchTier}
+              month={plus ? month : latest}
+              select={(month) => change({ month })}
+              plan={plan}
+              jump={jump}
+            />
+          ) : (
+            <MyPlan
+              plus={plus}
+              draft={plus ? draft : model.freeDraft}
+              edit={(draft) => change(plus ? { draft } : { freeDraft: draft })}
+              plan={plan}
+              apply={() => {
+                if (plus) change({ month: latest, plan: draft });
+                jump('progress');
+              }}
+            />
+          )}
+          {plus && progress && (
+            <div className="sampleTotals">
+              {[
+                ['Payments', history.reduce((s, r) => s + r.paid, 0)],
+                ['Spending after refunds', history.reduce((s, r) => s + r.spent, 0)],
+                ['Interest and fees', history.reduce((s, r) => s + r.charges, 0)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <strong>{gbp(value, true)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="journeyEnd">
+            <p>
+              Estimates assume a fixed {december.rate}% annual rate, monthly payments and no new spending or
+              fees. You choose the figures. We don’t give personal financial advice.
+            </p>
+            <button
+              className="link"
+              onClick={() => {
+                update(initialModel);
+                jump('progress');
+              }}
+            >
+              <RotateCcw size={15} />
+              Reset sample
             </button>
           </div>
-          <span>
-            Sample ·{' '}
-            {progress
-              ? gbp(plan.payment) + '/month · Goal ' + monthName(plan.target)
-              : 'December 2026 · ' + gbp(december.closing) + ' balance'}
-          </span>
-        </div>
-        {progress ? (
-          <Progress month={month} select={(month) => change({ month })} plan={plan} jump={jump} />
-        ) : (
-          <MyPlan
-            draft={draft}
-            edit={(draft) => change({ draft })}
-            plan={plan}
-            apply={() => {
-              change({ month: latest, plan: draft });
-              jump('progress');
-            }}
-          />
-        )}
-        <div className="journeyEnd">
-          <p>
-            Estimates assume a fixed {december.rate}% annual rate, monthly payments and no new spending or
-            fees. Changes only affect this example.
-          </p>
-          <button
-            className="link"
-            onClick={() => {
-              update(initialModel);
-              jump('progress');
-            }}
-          >
-            <RotateCcw size={15} />
-            Reset sample
-          </button>
         </div>
       </div>
       <div className="realReport">
         <p>
-          <strong>Ready to check your own card?</strong> Your PDF opens a private, one-statement report. Your
-          history isn’t saved.
+          <strong>{plus ? 'Try Plus with your own statements' : 'Check a statement for free'}</strong>
+          {plus
+            ? 'Start with one PDF, then add months from the same card. Preview only. Proposed pricing, no charge.'
+            : 'Open a PDF privately in your browser. Close your report to clear it.'}
         </p>
-        <button className="link" onClick={report}>
-          Open December report
+        <button className="link" onClick={plus ? cards : report}>
+          {plus ? 'Compare two sample cards' : 'Full December report'}
         </button>
         <Button className="alt compact" variant="secondary" onClick={choose}>
-          Use my statement
+          {plus ? 'Try Plus with a PDF' : 'Choose a PDF'}
         </Button>
       </div>
     </>
   );
 }
-export const initialModel = { month: latest, plan: original, draft: original };
+export const initialModel = { month: latest, plan: original, draft: original, freeDraft: original };
