@@ -2097,14 +2097,12 @@ body:has(dialog[open]) {
   color: #583905;
   margin-bottom: 24px;
 }
-.creditUsage,
 .purchase,
 .reviewPlans {
   margin-top: 28px;
   border-top: 1px solid var(--border);
   padding-top: 22px;
 }
-.creditUsage h3,
 .purchase summary,
 .reviewPlans summary {
   font-family: var(--font-display);
@@ -2117,17 +2115,8 @@ body:has(dialog[open]) {
   cursor: pointer;
   color: var(--accent);
 }
-.creditUsage p,
 .purchase p {
   font-size: 1rem;
-}
-.creditUsage meter {
-  width: 100%;
-  height: 18px;
-  accent-color: var(--accent);
-}
-.creditUsage meter::-webkit-meter-optimum-value {
-  background: var(--accent);
 }
 .report .rows.facts > div {
   font-size: 0.92rem;
@@ -2220,7 +2209,6 @@ body:has(dialog[open]) {
   .details [role='region'] {
     overflow: visible !important;
   }
-  .creditUsage,
   .purchaseForm {
     break-inside: avoid;
   }

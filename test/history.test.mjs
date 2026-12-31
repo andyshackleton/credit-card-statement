@@ -12,7 +12,7 @@ const nov = {
   interest: 4800,
   paymentsReceived: 50000,
 };
-test('private history includes only month and allowed statement figures in pence', () => {
+test('private history includes only month and allowed numeric statement figures', () => {
   assert.deepEqual(dec, {
     month: 2026 * 12 + 11,
     previousBalance: 215000,
@@ -21,6 +21,8 @@ test('private history includes only month and allowed statement figures in pence
     fees: 0,
     paymentsReceived: 35000,
     spending: 57060,
+    creditLimit: 500000,
+    purchaseRate: 249000,
   });
   assert.equal(summarise({ ...example, metrics: { ...example.metrics, balance: null } }), null);
   assert.equal(summarise({ ...example, metrics: { ...example.metrics, statementDate: null } }), null);

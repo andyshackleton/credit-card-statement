@@ -1,0 +1,161 @@
+.cardFacts {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cardFacts.pane {
+  padding: clamp(20px, 2.4vw, 32px);
+}
+.cardFacts.isInset {
+  margin: 22px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--border);
+}
+.factsTitle,
+.cardFacts h2,
+.usageHeading,
+.usageAmounts,
+.cardFacts dl > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.factsTitle,
+.usageAmounts,
+.cardFacts dl > div {
+  justify-content: space-between;
+}
+.cardFacts .factsTitle h2 {
+  margin: 0;
+  font: 560 clamp(1.18rem, 1.75vw, 1.4rem) / 1.25 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.factsTitle svg {
+  color: var(--accent);
+  flex: none;
+}
+.factsTitle span {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  text-align: right;
+}
+.usageHeading {
+  margin: 18px 0 12px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+.usageHeading strong {
+  font: 560 2.18rem/1.12 var(--font-display);
+  letter-spacing: -0.06em;
+  color: var(--foreground);
+}
+.usageTrack {
+  background: #e7d8f1;
+  border-radius: 99px;
+  height: 12px;
+  overflow: hidden;
+}
+.usageTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(100deg, #632d80, #9755b9);
+}
+.usageAmounts {
+  margin-top: 10px;
+  align-items: start;
+  color: var(--text-secondary);
+  font-size: 0.87rem;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.usageAmounts b {
+  font-weight: 570;
+  color: var(--foreground);
+}
+.cardFacts dl {
+  border-top: 1px solid var(--border);
+  margin: 16px 0 0;
+  padding: 13px 0 0;
+  display: grid;
+  gap: 9px;
+  font-size: 0.9rem;
+}
+.cardFacts dt {
+  color: var(--text-secondary);
+}
+.cardFacts dd {
+  margin: 0;
+  font-weight: 560;
+  text-align: right;
+}
+.cardFacts .usageHint {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.reopenCheck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  background: white;
+}
+.reopenCheck p {
+  font-size: 0.9rem;
+  max-width: 42em;
+  margin-top: 6px;
+}
+.reopenCheck .cta {
+  flex-shrink: 0;
+}
+@media (max-width: 990px) {
+  .reopenCheck .cta {
+    width: 100%;
+  }
+}
+@media (max-width: 370px) {
+  .cardFacts.pane {
+    padding: 15px;
+  }
+  .usageAmounts {
+    font-size: 0.79rem;
+  }
+  .factsTitle span {
+    font-size: 0.75rem;
+  }
+}
+@media print {
+  .cardFacts {
+    break-inside: avoid;
+  }
+  .usageTrack,
+  .usageTrack span {
+    print-color-adjust: exact;
+  }
+}
+
+.factsTitle h2 {
+  flex-shrink: 0;
+}
+.overviewPane .cardFacts.isInset {
+  margin-top: 44px;
+}
+@media (min-width: 991px) {
+  .overviewPane .cardFacts dl {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .overviewPane .cardFacts dl > div {
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+  }
+}

@@ -49,25 +49,6 @@ export function StatementNumbers({ data }) {
   );
 }
 
-export function CreditUsage({ metrics }) {
-  const limit = metrics.creditLimit?.value,
-    available = metrics.availableCredit?.value;
-  if (!(limit > 0 && available >= 0 && available <= limit)) return null;
-  const used = Math.round((limit - available) * 100) / 100;
-  return (
-    <section className="creditUsage">
-      <h3>Credit limit usage</h3>
-      <p>
-        <b>{gbp(used, true)}</b> of {gbp(limit)} used ({((100 * used) / limit).toFixed(1)}%)
-      </p>
-      <meter aria-label="Credit used" max={limit} value={used} />
-      <p>
-        {gbp(available, true)} available {metrics.availableCredit.derived ? '(estimated)' : ''}
-      </p>
-    </section>
-  );
-}
-
 export function Purchase({ data }) {
   const [amount, setAmount] = useState('1000');
   const purchases = data.rates.filter((r) => r.label === 'Purchases');

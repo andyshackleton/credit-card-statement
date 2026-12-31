@@ -6,7 +6,7 @@ import { summarise } from '../app/history.mjs';
 import { example } from '../app/sample.mjs';
 
 const row = summarise(example);
-test('restrict stored fields to a month and amounts in pence', () => {
+test('restrict stored fields to a month and approved numeric figures', () => {
   const cards = historyChange([], {
     card: 1,
     action: 'add',

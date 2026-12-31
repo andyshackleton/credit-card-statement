@@ -1,6 +1,10 @@
 import { statementDay } from '../public/payoff.mjs';
 
-// The portable file contains just a month number and figures in integer pence.
+import { purchaseRate } from './card-facts.mjs';
+
+// Monetary figures are integer pence. Store a rate to four decimal places
+// as an integer and only an enumerated basis. Older summaries omit these.
+const optional = ['creditLimit', 'purchaseRate', 'rateBasis'];
 const fields = ['previousBalance', 'balance', 'interest', 'fees', 'paymentsReceived', 'spending'];
 const validAmount = (value) => Number.isSafeInteger(value) && Math.abs(value) <= 1e12;
 export const monthLabel = (key) =>
@@ -25,6 +29,14 @@ export function summarise(report) {
   const spend = report.balanceBreakdown?.find((line) => line.label === 'New spending');
   const refund = report.balanceBreakdown?.find((line) => line.label === 'Refunds');
   if (spend) row.spending = Math.round(spend.value * 100) + Math.round((refund?.value ?? 0) * 100);
+  const limit = Math.round(report.metrics.creditLimit?.value * 100);
+  if (validAmount(limit) && limit > 0) row.creditLimit = limit;
+  const rate = purchaseRate(report.rates);
+  if (rate) {
+    row.purchaseRate = Math.round(rate.value * 10000);
+    if (rate.basis === 'simple') row.rateBasis = 1;
+    if (rate.basis === 'effective') row.rateBasis = 2;
+  }
   return row;
 }
 function clean(row) {
@@ -35,6 +47,19 @@ function clean(row) {
     if (row[k] !== null && !validAmount(row[k])) throw Error('Invalid monthly figure.');
     item[k] = row[k];
   }
+  if (row.creditLimit != null) {
+    if (!validAmount(row.creditLimit) || row.creditLimit <= 0) throw Error('Invalid credit limit.');
+    item.creditLimit = row.creditLimit;
+  }
+  if (row.purchaseRate != null) {
+    if (!Number.isInteger(row.purchaseRate) || row.purchaseRate < 0 || row.purchaseRate >= 1000000)
+      throw Error('Invalid purchase rate.');
+    item.purchaseRate = row.purchaseRate;
+  }
+  if (row.rateBasis != null) {
+    if (item.purchaseRate == null || ![1, 2].includes(row.rateBasis)) throw Error('Invalid rate basis.');
+    item.rateBasis = row.rateBasis;
+  }
   return item;
 }
 export function combine(rows, incoming, restore = false) {
@@ -43,7 +68,15 @@ export function combine(rows, incoming, restore = false) {
     const row = clean(item),
       prior = byMonth.get(row.month);
     if (prior) {
-      if (restore && fields.every((k) => row[k] === prior[k])) continue;
+      if (
+        restore &&
+        fields.every((k) => row[k] === prior[k]) &&
+        optional.every((k) => row[k] == null || prior[k] == null || row[k] === prior[k])
+      ) {
+        // Reopening a matching older statement can fill previously missing details.
+        byMonth.set(row.month, { ...prior, ...row });
+        continue;
+      }
       throw Error(monthLabel(row.month) + ' is already in this history. Each month can appear only once.');
     }
     byMonth.set(row.month, row);

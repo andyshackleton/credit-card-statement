@@ -1,4 +1,6 @@
 import { useState, useRef } from 'react';
+import { CardFacts } from './CardFacts';
+import { savedFacts } from './card-facts.mjs';
 import { LockKeyhole, FilePlus2, ChartSpline } from 'lucide-react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
@@ -7,82 +9,95 @@ import { readPDF } from './reader';
 import { combine, summarise, monthLabel, protect, unlock, totalFor, maxFileBytes } from './history.mjs';
 
 const figure = (pence) => (pence == null ? '—' : gbp(pence / 100, true));
-export function BalanceChart({ rows }) {
+export function BalanceChart({ rows, cardDetails = false, combined = false }) {
   const [selected, setSelected] = useState(null);
   const [offset, setOffset] = useState(0);
   const end = Math.max(1, rows.length - offset);
   const page = rows.slice(Math.max(0, end - 6), end);
   const active = page.find((row) => row.month === selected) ?? page.at(-1);
+  const previous = cardDetails && rows.find((row) => row.month === active.month - 1);
   const max = Math.max(...page.map((r) => r.balance), 1);
   const low = Math.min(...page.map((r) => r.balance), 0);
   const zero = (100 * -low) / (max - low);
   const change = active.previousBalance == null ? null : active.balance - active.previousBalance;
   return (
-    <div className="monthlyCompare">
-      <div>
-        <div
-          className="bars monthlyBars"
-          style={{ gridTemplateColumns: 'repeat(' + page.length + ',1fr)' }}
-          role="group"
-          aria-label="Choose a monthly balance"
-        >
-          {page.map((row) => (
-            <button
-              key={row.month}
-              aria-label={monthLabel(row.month) + ' ' + figure(row.balance)}
-              aria-pressed={row === active}
-              onClick={() => setSelected(row.month)}
-            >
-              <span className="columnSpace">
-                <i
-                  style={{
-                    height: (Math.abs(row.balance) / (max - low)) * 100 + '%',
-                    bottom: zero + (Math.min(0, row.balance) / (max - low)) * 100 + '%',
-                  }}
-                />
-                <span style={{ bottom: zero + '%' }} />
-              </span>
-              <b>{monthLabel(row.month).replace(' 20', ' ’')}</b>
-            </button>
-          ))}
-        </div>
-        {rows.length > 6 && (
-          <div className="spread">
-            <button className="link" disabled={end <= 6} onClick={() => setOffset(offset + 6)}>
-              ← Earlier
-            </button>
-            <button className="link" disabled={!offset} onClick={() => setOffset(offset - 6)}>
-              Later →
-            </button>
+    <>
+      <div className="monthlyCompare">
+        <div>
+          <div
+            className="bars monthlyBars"
+            style={{ gridTemplateColumns: 'repeat(' + page.length + ',1fr)' }}
+            role="group"
+            aria-label="Choose a monthly balance"
+          >
+            {page.map((row) => (
+              <button
+                key={row.month}
+                aria-label={monthLabel(row.month) + ' ' + figure(row.balance)}
+                aria-pressed={row === active}
+                onClick={() => setSelected(row.month)}
+              >
+                <span className="columnSpace">
+                  <i
+                    style={{
+                      height: (Math.abs(row.balance) / (max - low)) * 100 + '%',
+                      bottom: zero + (Math.min(0, row.balance) / (max - low)) * 100 + '%',
+                    }}
+                  />
+                  <span style={{ bottom: zero + '%' }} />
+                </span>
+                <b>{monthLabel(row.month).replace(' 20', ' ’')}</b>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
-      <div aria-live="polite">
-        <strong>
-          {monthLabel(active.month)} · {figure(active.balance)}
-        </strong>
-        <p>
-          {change == null
-            ? 'Opening balance unavailable'
-            : change === 0
-              ? 'Balance unchanged'
-              : figure(Math.abs(change)) + (change > 0 ? ' higher' : ' lower') + ' than the opening balance'}
-        </p>
-        <dl>
-          {[
-            ['Net spending', active.spending],
-            ['Payments', active.paymentsReceived],
-            ['Interest', active.interest],
-            ['Fees', active.fees],
-          ].map(([name, value]) => (
-            <div className="spread" key={name}>
-              <dt>{name}</dt>
-              <dd>{value == null ? 'Unknown' : figure(value)}</dd>
+          {rows.length > 6 && (
+            <div className="spread">
+              <button className="link" disabled={end <= 6} onClick={() => setOffset(offset + 6)}>
+                ← Earlier
+              </button>
+              <button className="link" disabled={!offset} onClick={() => setOffset(offset - 6)}>
+                Later →
+              </button>
             </div>
-          ))}
-        </dl>
+          )}
+        </div>
+        <div aria-live="polite">
+          <strong>
+            {monthLabel(active.month)} · {figure(active.balance)}
+          </strong>
+          <p>
+            {change == null
+              ? 'Opening balance unavailable'
+              : change === 0
+                ? 'Balance unchanged'
+                : figure(Math.abs(change)) +
+                  (change > 0 ? ' higher' : ' lower') +
+                  ' than the opening balance'}
+          </p>
+          <dl>
+            {[
+              ['Net spending', active.spending],
+              ['Payments', active.paymentsReceived],
+              ['Interest', active.interest],
+              ['Fees', active.fees],
+            ].map(([name, value]) => (
+              <div className="spread" key={name}>
+                <dt>{name}</dt>
+                <dd>{value == null ? 'Unknown' : figure(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
-    </div>
+      {cardDetails && (
+        <CardFacts
+          embedded
+          combined={combined}
+          facts={{ ...savedFacts(active), period: monthLabel(active.month) }}
+          previous={previous && savedFacts(previous)}
+        />
+      )}
+    </>
   );
 }
 export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {

@@ -18,6 +18,7 @@ import {
   LogOut,
   RotateCcw,
 } from 'lucide-react';
+import { CardFacts } from './CardFacts';
 import { CardIcon, Change, MetricSelect, StatementOverview } from './StatementOverview';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
@@ -32,6 +33,7 @@ import {
   simulate,
   defaultPlan,
   allowance,
+  sampleFacts,
   availableMonth,
   useCheck,
 } from './portfolio.mjs';
@@ -120,6 +122,7 @@ function Trend({ series, metric, selected, select }) {
 
 function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, showPlan, plan }) {
   const [metric, setMetric] = useState('closing');
+  const overview = useRef(null);
   const complete = availableMonth(imported, -1);
   const end = availableMonth(imported, focus);
   const index = Math.min(month, end);
@@ -136,6 +139,12 @@ function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, s
   function changeCard(id) {
     setFocus(id);
     setMonth(availableMonth(imported, id, index));
+    // The card selector sits below the results on small screens.
+    if (window.matchMedia('(max-width: 990px)').matches) {
+      requestAnimationFrame(() =>
+        overview.current?.querySelector('.cardFacts')?.scrollIntoView({ block: 'center' }),
+      );
+    }
   }
   return (
     <>
@@ -150,7 +159,7 @@ function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, s
         </div>
       )}
       <div className="accountGrid">
-        <section className="pane overviewPane">
+        <section className="pane overviewPane" ref={overview}>
           <div className="plotTop">
             <button className="scope" onClick={() => open('filter')}>
               <WalletCards size={18} />
@@ -181,6 +190,13 @@ function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, s
             </div>
           </div>
           <Trend series={series} metric={metric} selected={index} select={setMonth} />
+          <CardFacts
+            embedded
+            facts={sampleFacts(focus, index)}
+            name={cardView ? aliases[focus] : undefined}
+            combined={!cardView}
+            previous={index > 0 ? sampleFacts(focus, index - 1) : null}
+          />
         </section>
         <section className="pane cardList">
           <div className="spread">
@@ -207,7 +223,7 @@ function Progress({ focus, setFocus, month, setMonth, aliases, imported, open, s
                     {available
                       ? index === 5 && imported.includes(i)
                         ? 'January added'
-                        : r.rate + '% annual rate'
+                        : r.rate + '% purchase rate'
                       : 'Awaiting statement'}
                   </small>
                 </span>
@@ -903,13 +919,20 @@ export function FreeDashboard({
     [month, period] = useState(5),
     [popup, open] = useState(null);
   const [active, select] = useState(demo ? used.at(-1) : undefined);
+  const [closed, setClosed] = useState(null);
+  function closeStatement() {
+    setClosed(active);
+    select(undefined);
+    jump('progress');
+  }
   const [view, show] = useState('progress');
   const [amount, payment] = useState(
     String(active == null ? 350 : cards[Math.floor(active / months.length)][active % months.length].paid),
   );
   const left = demo ? allowance - used.length : profile.left;
-  const c = active == null ? 0 : Math.floor(active / months.length);
-  const m = active == null ? 5 : active % months.length;
+  const current = active ?? closed ?? 5;
+  const c = Math.floor(current / months.length);
+  const m = current % months.length;
   const row = cards[c][m];
   const reset = demo ? '1 January 2027' : profile.reset;
   function jump(to) {
@@ -920,18 +943,22 @@ export function FreeDashboard({
     const index = Math.floor(code / months.length),
       selected = code % months.length;
     select(code);
-    payment(String(code == null ? 350 : cards[index][selected].paid));
+    if (code !== closed || active != null) payment(String(cards[index][selected].paid));
+    setClosed(null);
     open(null);
     jump('progress');
   }
   const next = useCheck(used, card, month);
   function add() {
     if (!demo) return choose();
-    pick(active == null ? 0 : (c + 1) % 3);
+    pick(active == null && closed == null ? 0 : (c + 1) % cards.length);
     period(m);
     open('pick');
   }
-  const compare = () => jump('plan');
+  const compare = () => {
+    if (active == null && closed != null) select(closed);
+    jump('plan');
+  };
   const progress = () => jump('progress');
   const menu = () => open('menu');
   const tabs = [
@@ -943,6 +970,8 @@ export function FreeDashboard({
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
   const estimate = valid && simulate([row], [Number(amount)], m);
   const sample = active == null;
+  const reopenPDF = !demo && profile.uploads > 0 && closed == null;
+  const canReopen = closed != null || reopenPDF;
 
   const title = demo ? 'Free preview' : 'Free';
   const action = demo ? (left ? 'Choose sample' : 'Reopen sample') : left ? 'Choose a PDF' : 'Reopen a PDF';
@@ -1012,9 +1041,11 @@ export function FreeDashboard({
             </h1>
             {sample && view === 'progress' ? (
               <p>
-                {demo
-                  ? 'Try a fictional statement to see how Free works.'
-                  : 'Choose a statement to see what changed and try different payments.'}
+                {canReopen
+                  ? 'Reopen a statement or check another one.'
+                  : demo
+                    ? 'Try a fictional statement to see how Free works.'
+                    : 'Choose a statement to see what changed and try different payments.'}
               </p>
             ) : (
               <p className="statementSub">
@@ -1026,15 +1057,40 @@ export function FreeDashboard({
               </p>
             )}
           </div>
-          <Button className="cta compact" disabled={!!busy} onClick={add}>
-            <FileText size={18} />
-            {action}
-          </Button>
+          {!(reopenPDF && sample && !left && view === 'progress') && (
+            <Button className="cta compact" disabled={!!busy} onClick={add}>
+              <FileText size={18} />
+              {action}
+            </Button>
+          )}
         </div>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
+        )}
+        {sample && view === 'progress' && canReopen && (
+          <section className="pane reopenCheck">
+            <div>
+              <h2>
+                {reopenPDF
+                  ? 'Already checked a PDF?'
+                  : names[Math.floor(closed / months.length)] + ' · ' + label(closed % months.length)}
+              </h2>
+              <p>
+                {reopenPDF
+                  ? 'Choose the same PDF again and enter a fresh email code. Repeats this month are free. We don’t keep your PDF.'
+                  : 'Resume this sample without using another check.'}
+              </p>
+            </div>
+            <Button
+              className="cta compact"
+              disabled={!!busy}
+              onClick={reopenPDF ? add : () => review(closed)}
+            >
+              <RotateCcw size={17} /> {reopenPDF ? 'Reopen a PDF' : 'Reopen statement'}
+            </Button>
+          </section>
         )}
         {sample && view === 'progress' && allowanceInfo}
         {sample && view === 'progress' ? (
@@ -1088,6 +1144,7 @@ export function FreeDashboard({
                   plan={compare}
                 />
                 <div className="freeSecondary">
+                  <CardFacts facts={sampleFacts(c, m)} />
                   <section className="pane freeFigures">
                     <div className="spread">
                       <h2>Statement breakdown</h2>
@@ -1173,7 +1230,7 @@ export function FreeDashboard({
             <div className="statementUsage">
               {allowanceInfo}
               {!sample && (
-                <button className="link" onClick={() => review(undefined)}>
+                <button className="link" onClick={closeStatement}>
                   <X size={16} />
                   Close statement
                 </button>

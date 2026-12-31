@@ -39,6 +39,11 @@ export function totals(cards) {
     for (const k of ['balance', 'previousBalance', 'spending', 'fees', 'interest', 'paymentsReceived']) {
       sum[k] = entries.some((r) => r[k] == null) ? null : entries.reduce((v, r) => v + r[k], 0);
     }
+    if (entries.every((r) => r.creditLimit > 0)) {
+      sum.creditLimit = entries.reduce((total, r) => total + r.creditLimit, 0);
+      // A credit balance on one card does not reduce the usage of another.
+      sum.usedBalance = entries.reduce((total, r) => total + Math.max(0, r.balance), 0);
+    }
     return [sum];
   });
 }

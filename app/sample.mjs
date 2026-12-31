@@ -7,6 +7,8 @@ export const example = parseStatement([
     'Refunds £25.00 CR',
     'Payments received £350.00 CR',
     'Statement balance £2,400.00',
+    'Credit limit £5,000.00',
+    'Available credit £2,600.00',
     'Interest charged £29.40',
     'Fees charged £0.00',
     'Minimum payment £62.00',

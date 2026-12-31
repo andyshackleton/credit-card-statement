@@ -4,6 +4,20 @@ import { projectPayoff } from '../public/payoff.mjs';
 // Fixed dates keep the demonstration reproducible. January is the import exercise.
 export const months = ['July', 'August', 'September', 'October', 'November', 'December', 'January'];
 export const names = ['Everyday', 'Holiday', 'Business'];
+const limits = [5000, 3000, 2000];
+export function sampleFacts(focus, index) {
+  const all = focus === -1;
+  const row = all ? combined(index) : cards[focus][index];
+  const limit = all ? limits.reduce((a, b) => a + b, 0) : limits[focus];
+  return {
+    balance: row.closing,
+    limit,
+    available: Math.round((limit - row.closing) * 100) / 100,
+    interest: row.charges,
+    rates: all ? [] : [{ label: 'Purchases', value: row.rate }],
+    period: label(index),
+  };
+}
 export const allowance = 3;
 export const defaultPlan = { amounts: [350, 175, 125], target: '2027-09' };
 const pence = (n) => Math.round(n * 100);

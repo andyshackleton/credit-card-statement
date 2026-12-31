@@ -232,8 +232,8 @@ export function Consent({ enable, busy, error, withReport }) {
       </p>
       <p>
         When you enable Plus, we automatically save {withReport ? 'this report’s monthly figures and ' : ''}
-        figures from future checks and any payment amount you save. Your PDF, card numbers and transactions
-        stay on this device.
+        figures from future checks, including credit limits and purchase rates, and any payment amount you
+        save. Your PDF, card numbers and transactions stay on this device.
       </p>
       <p>
         Our server encrypts your history before storing it and decrypts it when you sign in. You can remove
@@ -285,9 +285,20 @@ export function ChooseCard({ cards, select }) {
 export function Member({ profile, choose, logout, remove, busy, error, back }) {
   const [selected, pick] = useState(0),
     [deleting, confirm] = useState(false);
+  const summary = useRef(null);
+  function selectCard(id) {
+    pick(id);
+    confirm(false);
+    if (window.matchMedia('(max-width: 990px)').matches) {
+      requestAnimationFrame(() => {
+        const panel = summary.current;
+        if (panel) (panel.querySelector('.cardFacts') ?? panel).scrollIntoView({ block: 'center' });
+      });
+    }
+  }
   const cards = profile.cards || [];
   const card = cards.find((c) => c.id === selected);
-  const rows = card ? card.rows : totals(cards);
+  const rows = card ? card.rows : cards.length === 1 ? cards[0].rows : totals(cards);
   const last = rows.at(-1);
   const newest = Math.max(...cards.map((c) => c.rows.at(-1).month));
   return (
@@ -313,7 +324,7 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
       )}
       {cards.length > 0 ? (
         <div className="accountGrid">
-          <section className="pane">
+          <section className="pane" ref={summary}>
             <h2>{card ? 'Card ' + card.id : 'All cards'}</h2>
             {!card && newest !== last?.month && (
               <p>Combined figures include only months with a statement for every card.</p>
@@ -322,7 +333,12 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
               <>
                 <p className="period">{monthLabel(last.month)} · Closing balance</p>
                 <strong className="memberAmount">{gbp(last.balance / 100, true)}</strong>
-                <BalanceChart key={selected + '-' + profile.version} rows={rows} />
+                <BalanceChart
+                  key={selected + '-' + profile.version}
+                  rows={rows}
+                  cardDetails
+                  combined={!card && cards.length > 1}
+                />
               </>
             ) : (
               <p>No complete months yet. Choose a card to see its figures.</p>
@@ -364,13 +380,7 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
           <section className="pane">
             <div className="spread">
               <h2>Your cards</h2>
-              <button
-                className="link"
-                onClick={() => {
-                  pick(0);
-                  confirm(false);
-                }}
-              >
+              <button className="link" onClick={() => selectCard(0)}>
                 All cards
               </button>
             </div>
@@ -379,10 +389,7 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
                 className="cardLine"
                 key={c.id}
                 aria-pressed={card === c}
-                onClick={() => {
-                  pick(c.id);
-                  confirm(false);
-                }}
+                onClick={() => selectCard(c.id)}
               >
                 <span aria-hidden="true" className={'miniCard tone' + (i % 3)}>
                   <i />
@@ -391,6 +398,8 @@ export function Member({ profile, choose, logout, remove, busy, error, back }) {
                   Card {c.id}
                   <small>
                     {monthLabel(c.rows.at(-1).month)} · {c.rows.length} saved
+                    {c.rows.at(-1).purchaseRate != null &&
+                      ' · ' + c.rows.at(-1).purchaseRate / 10000 + '% purchases'}
                   </small>
                 </span>
                 <span>{gbp(c.rows.at(-1).balance / 100)}</span>

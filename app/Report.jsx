@@ -1,7 +1,9 @@
 import { Movement } from './Movement';
 import { StatementOverview } from './StatementOverview';
 import { statementView } from './statement-view.mjs';
-import { CreditUsage, Purchase, StatementNumbers } from './Details';
+import { Purchase, StatementNumbers } from './Details';
+import { CardFacts } from './CardFacts';
+import { statementFacts } from './card-facts.mjs';
 import { labels, exportData } from './report-data.mjs';
 import { MobileNav } from './MobileNav';
 import { gbp, Plan } from './plan';
@@ -65,6 +67,7 @@ function Figures({ data, single, plan }) {
         />
       )}
       <div className={single ? 'freeSecondary' : 'reportColumns'}>
+        {single && <CardFacts facts={statementFacts(data)} />}
         <div className={single ? 'pane freeFigures' : 'explain'}>
           {single ? (
             <div className="spread">
@@ -110,12 +113,7 @@ function Figures({ data, single, plan }) {
               Next month’s estimated interest is <b>{gbp(m.estimatedInterest.value, true)}</b>.
             </p>
           )}
-          {m.promoEnd && (
-            <p className="hint">
-              Promotion ends <b>{m.promoEnd.value}</b> (p. {m.promoEnd.page}).
-            </p>
-          )}
-          <CreditUsage metrics={m} />
+          {!single && <CardFacts embedded facts={statementFacts(data)} />}
         </div>
         <div className="due">
           {single ? (

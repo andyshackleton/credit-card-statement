@@ -32,6 +32,7 @@ import { Member, Verify, Consent, ChooseCard, request, nextCard } from './Member
 import { summarise } from './history.mjs';
 import './member.css';
 import './statement.css';
+import './card-facts.css';
 const faq = [
   {
     title: 'Is it free?',
@@ -51,7 +52,7 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'Your PDF is read in this browser. Free sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
+      'Your PDF is read in this browser. Free sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
   },
   {
     title: 'How do I return next month?',
