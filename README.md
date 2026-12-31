@@ -22,6 +22,16 @@ Use Node.js 20.9 or newer. Run `npm ci`, then `npm run dev`. Open http://localho
 5. Check the guides, purchase planner, rate change calculator and return links. Use synthetic or redacted PDFs when reporting problems.
 6. In Plus, open Payment alerts in My Progress. Test different lead times per card and Off. In-app alerts run from the selected UK date through the due date. They use the latest statement and cannot confirm payment. Import the optional one-off calendar file for a 9 am UK reminder. This file omits names, balances and contact details. Change or remove imported events in the calendar itself. The fictional preview never sends emails. Switch email on for only one card and test its separate due-date option.
 
+## Statement accuracy checks
+
+Run `node --test test/issuer-layouts.test.mjs` for amount signs, matching dates, table columns, rate labels, payment dates and ambiguous inputs. A statement needs at least one recognised monetary figure before a Free check is counted. If new transactions and charges appear as one total, the spending and interest fields stay empty unless they can be identified separately.
+
+For a browser check, install ReportLab and Playwright in a local Python environment, install Chromium with `python -m playwright install chromium` and run `python test/issuer-pdf.py`. Set `CHROMIUM_PATH` to use a local Chromium binary instead. The test creates eight temporary fictional PDFs, exercises the same PDF.js worker and reader as the site, and checks summary fields and repayment estimates. It intercepts all browser requests and rejects unexpected ones.
+
+The test cases use the example summary in [Santander’s Managing your money, page 12](https://www.santander.co.uk/assets/s3fs-public/documents/managing_your_money_bank0490may20hf.pdf#page=12) and field descriptions from [MBNA](https://www.mbna.co.uk/understanding-credit/managing-credit/credit-card-statement-explained.html) and [Lloyds](https://www.lloydsbank.com/credit-cards/help-and-guidance/understanding-your-credit-card-statement.html). These examples do not establish compatibility with current issuer exports.
+
+Before claiming issuer support, check approved, properly redacted, text-based statements locally. Compare the printed balance, credit or debit sign, minimum, due date, limit, interest, rate basis and page references. Confirm that unrecognised amounts remain unavailable and estimates are withheld for mixed rates. Keep customer files, account identifiers and extracted text out of the repo and test logs. Reproduce any mismatches with fictional figures.
+
 ## Protected preview only
 
 Configure secrets exclusively for the preview branch. Production account endpoints are disabled. No checkout or subscription operations are included.

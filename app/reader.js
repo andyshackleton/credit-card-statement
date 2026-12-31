@@ -1,5 +1,5 @@
 import { comparisonDetails, statementHash } from '../public/card-comparison.mjs';
-import { pageLines, parseStatement } from '../public/parser.mjs';
+import { hasStatementFigures, pageLines, parseStatement } from '../public/parser.mjs';
 async function readPageItems(page) {
   // Safari may support stream readers without supporting async iteration of streams.
   const reader = page.streamTextContent().getReader();
@@ -64,7 +64,7 @@ export async function readPDF(file, progress, existing = []) {
   if (!pages.some((page) => page.length))
     throw Error('We couldn’t find readable text. Choose the original PDF from your card provider.');
   const report = parseStatement(pages);
-  if (!Object.values(report.metrics).some(Boolean) && !report.rates.length && !report.conflicts.length)
+  if (!hasStatementFigures(report))
     throw Error('No statement figures found. This PDF layout may not be supported yet.');
   const details = await comparisonDetails(pages);
   if (existing.some((item) => item.comparison.textHash === details.textHash)) throw Error(duplicate);

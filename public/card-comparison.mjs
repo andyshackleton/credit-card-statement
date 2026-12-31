@@ -30,7 +30,7 @@ export async function comparisonDetails(pages) {
   return {
     name,
     textHash: await statementHash(normalized),
-    promotional: pages.some(lines => lines.some(line => /\b(?:0\s*%\s*(?:p\.?a\.?|interest|offer|rate)|(?:promotional|introductory)\s+(?:interest|rate|offer|balance))\b/i.test(line))),
+    promotional: pages.some(lines => lines.some(line => /(?:^|[^\w.,])0(?:\.0+)?\s*%\s*(?:p\.?a\b|interest\b|offer\b|rate\b)|\b(?:promotional|introductory)\s+(?:interest|rate|offer|balance)\b/i.test(line))),
   };
 }
 
@@ -38,11 +38,11 @@ export function comparisonCard(report, number) {
   const {metrics, rates, conflicts, comparison} = report;
   const {balance, minimum, statementDate, promoEnd} = metrics;
   const borrowingRates = rates.filter(rate => rate.label !== 'Default fees');
-  const rate = borrowingRates[0];
+  const rate = borrowingRates.find(r=>r.label==='Purchases');
   const label = comparison?.name ? `${comparison.name} · Card ${number}` : `Card ${number}`;
   let reason = '';
   if (!balance || !minimum || !rate || conflicts.some(key => ['balance','minimum','rates'].includes(key))) {
-    reason = 'We need a clear balance, minimum payment and annual interest rate.';
+    reason = 'We need a clear balance, minimum payment and annual purchase rate.';
   } else if (balance.value <= 0 || minimum.value <= 0) {
     reason = 'The statement needs a positive balance and minimum payment.';
   } else if (promoEnd || comparison?.promotional || rate.value === 0 || borrowingRates.some(item => monthlyInterestRate(item.value,item.basis) !== monthlyInterestRate(rate.value,rate.basis))) {

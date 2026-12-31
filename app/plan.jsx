@@ -91,8 +91,7 @@ export function Plan({
     m = data.metrics,
     balance = m.balance?.value,
     minimum = m.minimum?.value;
-  const rates = data.rates.filter((r) => r.label !== 'Default fees'),
-    first = rates[0];
+  const first = data.rates.find((r) => r.label === 'Purchases');
   const rate = sample ? 24.9 : first?.value,
     basis = sample ? undefined : first?.basis;
   const today = new Date();
@@ -113,7 +112,7 @@ export function Plan({
               ? 'This statement has a promotion or more than one rate. A single rate could give a misleading estimate.'
               : balance === 0
                 ? 'There is no balance to repay on this statement.'
-                : 'We need a positive balance, a minimum payment and a single borrowing rate.'}
+                : 'We need a positive balance, a minimum payment and a single annual purchase rate.'}
         </p>
       </section>
     );
