@@ -40,3 +40,11 @@
 .purchase-planner-inputs input[type=range] {width:100%;margin:.5rem 0;accent-color:#774792}
 .purchase-planner-inputs label > span {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .purchase-planner-inputs label strong {color:#54316c;font-variant-numeric:tabular-nums}
+
+@font-face{font-family:Geist;src:url('/geist-latin.woff2') format('woff2');font-display:swap;font-weight:100 900}
+@font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-display:swap;font-weight:100 900}
+body:has(.statement-guide){background:#fcfbfd;color:#201b35;font-family:Inter,Arial,sans-serif}
+.report-site:has(.statement-guide){--accent:#743692;--soft:#f3ecf8;--ink:#201b35;--muted:#585369;--line:#e5e1eb}
+.statement-guide :is(h1,h2,h3){font-family:Geist,Arial,sans-serif;font-weight:550;letter-spacing:-.04em;line-height:1.14}
+.statement-guide .guide-cta{background:#f3ecf8;border-radius:20px}
+.statement-guide input[type=range]{accent-color:#743692}
