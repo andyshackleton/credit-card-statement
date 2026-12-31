@@ -23,7 +23,8 @@ const sections = [
   ],
   [
     'Removing your information',
-    'The preview has no automatic expiry for inactive accounts or Plus history. Removing a card or signing out does not delete your account. Full account deletion is not yet available in the app.',
+    'Open My account and choose Your data to download a copy or permanently delete your account. Deletion removes saved figures, usage, sign-ins and pending reminders. Short-term request limits expire within an hour. Provider backups may persist separately.',
+    'Free and Plus accounts expire 12 months after the last verified sign-in. Once expired, your old data is deleted when you next verify your email. Daily cleanup is paused in preview, so records can remain stored beyond that date.',
     'CSV and JSON downloads are unencrypted. Files you download, emails you receive and reminders you add to your calendar remain under your control. Remove those separately, especially on a shared device.',
   ],
 ];

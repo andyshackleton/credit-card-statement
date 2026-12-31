@@ -1,3 +1,4 @@
+import { DataLink, DataControls } from './DataControls';
 import { useState, useRef } from 'react';
 import {
   ChartSpline,
@@ -350,7 +351,7 @@ function Ledger({ cards, select, close }) {
     </Popup>
   );
 }
-function Account({ profile, save, close, remove, back, busy, error }) {
+function Account({ data, profile, save, close, remove, back, busy, error }) {
   const { cards } = profile;
   const [names, setNames] = useState([profile.displayName || '', ...cards.map((c) => c.name || '')]);
   const [deleting, setDeleting] = useState(null),
@@ -395,6 +396,7 @@ function Account({ profile, save, close, remove, back, busy, error }) {
         </div>
       ) : (
         <>
+          <DataLink open={data} />
           <form className="editProfile" onSubmit={submit}>
             <p>
               Use nicknames only. Leave a field empty to use its default. Don’t enter card numbers or personal
@@ -453,6 +455,7 @@ export function Member({
   busy,
   error,
   back,
+  manageData,
   initialView,
   privacy,
   demo = false,
@@ -603,7 +606,10 @@ export function Member({
           ],
         ]}
       />
-      {popup === 'account' && <Account {...{ profile, save, close, remove, back, busy, error }} />}
+      {popup === 'data' && <DataControls {...{ profile, manageData, demo, close }} exit={back} />}
+      {popup === 'account' && (
+        <Account data={() => open('data')} {...{ profile, save, close, remove, back, busy, error }} />
+      )}
     </>
   );
 }

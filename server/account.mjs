@@ -1,3 +1,4 @@
+import { dataCopy } from '../app/data-copy.mjs';
 import { mailJobs } from './payment-mail.mjs';
 import { historyChange, nickname } from '../app/records.mjs';
 import { code, normalise, ticket, same } from './security.mjs';
@@ -16,6 +17,10 @@ const expired = 'Your session has expired. Sign in again to continue.';
 const invalid = 'That link or code is invalid or has expired. Use the latest email or request another.';
 const stale = 'Your history changed in another tab. Refresh before saving.';
 const errors = {
+  recent: [
+    428,
+    'For your protection, sign out and sign in again, then delete your account within 10 minutes.',
+  ],
   address: [403, 'Use your verified sign-in address for payment reminders.'],
   proof: [428, 'Choose your PDF again to request a fresh code.'],
   session: [401, expired],
@@ -97,19 +102,32 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
     }
     if (action !== 'status')
       requireValue(same(guard, body.guard), 'The signed-in account changed. Please refresh.', 409);
+    if (action === 'erase') {
+      requireValue(body.confirm === 'DELETE', 'Type DELETE to confirm.');
+      const erased = await call({ op: 'erase', session, confirm: body.confirm });
+      if (erased.deleted !== true) throw Error('Deletion not confirmed');
+      return { deleted: true };
+    }
     const write = ['add', 'edit', 'remove', 'reminder', 'plan', 'names'].includes(action);
-    requireValue(write || ['status', 'enable', 'check', 'resume'].includes(action));
+    requireValue(write || ['status', 'enable', 'check', 'resume', 'export'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);
     if (action === 'enable') requireValue(validToken(replacement));
     let state = await call(
       action === 'enable'
         ? { op: 'enable', session, consent: true, replacement: tag('ticket', replacement) }
-        : { op: 'status', session },
+        : { op: action === 'export' ? 'export' : 'status', session },
     );
     if (!state.id || typeof state.plus !== 'boolean') throw Error('Missing account');
     const { id, plus } = state;
+    if (action === 'export') {
+      if (!state.inactiveAt || !state.lastVerifiedAt) throw Error('Account details unavailable');
+      const saved = plus && state.version > 0 ? open(id, state.version, state.sealed) : [];
+      return { copy: dataCopy(state, saved) };
+    }
     const result = {
+      lastVerifiedAt: state.lastVerifiedAt,
+      inactiveAt: state.inactiveAt,
       signedIn: true,
       guard: action === 'enable' ? tag('guard', replacement) : guard,
       plus,

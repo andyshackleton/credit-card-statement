@@ -594,3 +594,82 @@
   margin: -14px -10px 0 0;
   background: white;
 }
+.accountDialog:has(.dataControls) {
+  scrollbar-width: none;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.accountDialog:has(.dataControls)::-webkit-scrollbar {
+  display: none;
+}
+.dataControls .dataTier,
+.dataControls .dataExpiry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.dataControls .dataTier {
+  margin-top: 10px;
+}
+.dataControls h3 {
+  margin: 20px 0 6px;
+  font-size: 1.09rem;
+  letter-spacing: -0.025em;
+}
+.dataControls p {
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 7px 0 14px;
+  color: var(--text-secondary);
+}
+.dataControls .dataExpiry {
+  align-items: flex-start;
+  padding: 15px;
+  background: var(--soft);
+  border-radius: 16px;
+  gap: 10px;
+}
+.dataControls .dataExpiry svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.dataExpiry p {
+  font-size: 0.89rem;
+  margin: 5px 0 0;
+}
+.dataControls .cta {
+  width: 100%;
+  justify-content: center;
+  min-height: 46px;
+}
+.dataControls .dialogItem.deleteLink {
+  color: #92344d;
+  margin-top: 17px;
+  padding-bottom: 0;
+  min-height: 45px;
+}
+.dataControls .cta.eraseAccount {
+  margin-top: 16px;
+  background: #922d48;
+  color: white;
+}
+.dataControls .cta:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.dataControls .keepAccount {
+  min-height: 44px;
+  margin: 6px auto 0;
+}
+.dataControls .error {
+  color: #922d48;
+}
+.dataControls .dataExpiry {
+  margin: 15px 0;
+}
+.dataControls .dataExpiry + p {
+  font-size: 0.89rem;
+}

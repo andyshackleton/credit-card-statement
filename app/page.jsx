@@ -317,6 +317,24 @@ export default function App() {
       throw e;
     }
   }
+  async function manageData(action, confirm) {
+    const epoch = authEpoch.current;
+    try {
+      const result = await request(action, { guard: profile.guard, confirm });
+      if (epoch !== authEpoch.current) throw Error('Your visit has ended.');
+      if (action === 'erase' && result.deleted === true) {
+        resetSession();
+        setModal('deleted');
+      }
+      return result;
+    } catch (e) {
+      if (e.status === 401 && epoch === authEpoch.current) {
+        resetSession();
+        setModal('verify');
+      }
+      throw e;
+    }
+  }
   async function logout() {
     // Forget the visit before contacting the server, even when offline.
     const guard = profile.guard;
@@ -554,6 +572,7 @@ export default function App() {
         <div className="accountPreview">
           <FreeDashboard
             profile={profile}
+            manageData={manageData}
             privacy={privacy}
             choose={() => addToCard(null)}
             resume={canResume ? resumeFree : null}
@@ -570,6 +589,7 @@ export default function App() {
         <div className="accountPreview">
           <Member
             initialView={memberView}
+            manageData={manageData}
             privacy={privacy}
             {...{ profile, logout, remove, busy }}
             save={(action, values) => commit(profile, action, values)}
@@ -920,6 +940,14 @@ export default function App() {
                 {primary}
                 {home && sampleBtn}
               </div>
+            </>
+          ) : modal === 'deleted' ? (
+            <>
+              <h2 id="title">Your account has been deleted</h2>
+              <p role="status">
+                Your saved data and pending reminders are gone. All sign-ins have ended. Files you downloaded
+                and calendar entries stay on your devices.
+              </p>
             </>
           ) : modal === 'logoutUnconfirmed' ? (
             <>

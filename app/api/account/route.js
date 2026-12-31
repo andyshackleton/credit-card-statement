@@ -93,7 +93,7 @@ export async function POST(req) {
     if (!result && body.action !== 'logout') return json({ error: 'Please sign in again.' }, 401);
     const res = json(result ?? { signedIn: false });
     if (replacement) res.cookies.set(cookie, replacement, options);
-    if (body.action === 'logout') {
+    if (body.action === 'logout' || (body.action === 'erase' && result?.deleted === true)) {
       res.cookies.set(cookie, '', { ...options, maxAge: 0 });
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });
     }

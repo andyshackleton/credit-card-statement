@@ -1,4 +1,5 @@
 """Exercise tab privacy against a local production build with a fictional account API."""
+import json
 import os
 from playwright.sync_api import sync_playwright
 
@@ -75,10 +76,60 @@ def exercise(browser, plus, event):
     print("PASS", "Plus" if plus else "Free", event)
 
 
+def example_controls(browser, route, plan):
+    context = browser.new_context(viewport={"width": 393, "height": 794}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    unexpected = []
+
+    def intercept(route):
+        request = route.request
+        if request.url.startswith(ORIGIN + "/") and request.method == "GET" and "/api/" not in request.url:
+            return route.continue_()
+        unexpected.append(request.method)
+        route.abort()
+
+    context.route("**/*", intercept)
+    page.goto(ORIGIN + "/#" + route)
+    page.locator("button.accountMenu").click()
+    dialog = page.locator("dialog[open]")
+
+    def button(name):
+        return dialog.get_by_role("button", name=name, exact=True)
+
+    button("Your data").click()
+    page.locator(".dataExpiry").wait_for()
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+    with page.expect_download() as requested:
+        button("Download example").click()
+    with open(requested.value.path(), encoding="utf-8") as file:
+        copy = json.load(file)
+    assert copy["fictional"] and copy["plan"] == plan
+    assert "guard" not in copy
+    if plan == "Plus":
+        assert len(copy["cards"]) == 3 and sum(len(c["statements"]) for c in copy["cards"]) == 18
+    else:
+        assert "cards" not in copy and copy["freeUsage"]["uploads"] == 1
+    button("Delete account").click()
+    assert not button("Simulate deletion").is_enabled()
+    button("Keep my account").click()
+    button("Delete account").click()
+    dialog.locator("input").fill("DELETE")
+    button("Simulate deletion").click()
+    dialog.get_by_text("Example complete", exact=True).wait_for()
+    button("Exit example").click()
+    page.locator(".hero").wait_for()
+    assert not unexpected, unexpected
+    context.close()
+    print("PASS", route, "fictional download and deletion without API access")
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         for plus in (False, True):
             for event in ("offline", "expiry", "resume"):
                 exercise(browser, plus, event)
+        for route, plan in (("free-account", "Free"), ("plus-dashboard", "Plus"), ("plus", "Plus")):
+            example_controls(browser, route, plan)
         browser.close()
