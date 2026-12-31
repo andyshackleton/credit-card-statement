@@ -82,6 +82,8 @@ export function Plan({
   choose,
   more,
   initialExtra = 0,
+  draft,
+  onDraft,
   saved = null,
 }) {
   const sample = data === example,
@@ -132,6 +134,8 @@ export function Plan({
         choose,
         more,
         initialExtra,
+        draft,
+        onDraft,
         saved,
         due,
         onEstimate,
@@ -149,6 +153,8 @@ function CalculatorPanel({
   choose,
   more,
   initialExtra,
+  draft,
+  onDraft,
   saved,
   due,
   onEstimate,
@@ -156,13 +162,16 @@ function CalculatorPanel({
   const one = paymentForMonths(balance, rate, 1, basis);
   minimum = Math.min(minimum, one);
   const start = sample ? 350 : saved == null ? '' : saved / 100;
-  const [base, setBase] = useState(String(start)),
-    [extra, setExtra] = useState(initialExtra),
-    [goal, setGoal] = useState(false),
-    [target, setTarget] = useState(6);
+  const [base, setBase] = useState(draft?.base ?? String(start)),
+    [extra, setExtra] = useState(draft?.extra ?? initialExtra),
+    [goal, setGoal] = useState(draft?.goal ?? false),
+    [target, setTarget] = useState(draft?.target ?? 6);
   const n = Number(base),
     valid = /^\d+(\.\d{1,2})?$/.test(base) && n >= minimum && n <= one;
-  const [fullRange, setFullRange] = useState(false);
+  const [fullRange, setFullRange] = useState(draft?.fullRange ?? false);
+  useEffect(() => {
+    onDraft?.({ base, extra, goal, target, fullRange });
+  }, [base, extra, goal, target, fullRange, onDraft]);
   const fullMax = Math.max(0, Math.floor((one - n) / 5) * 5) || 0;
   const max = fullRange ? fullMax : Math.min(250, fullMax);
   const a = valid && projectPayoff(balance, rate, n, basis);

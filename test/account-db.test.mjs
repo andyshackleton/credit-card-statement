@@ -192,6 +192,14 @@ test(
     const saved = await next.check();
     assert.equal(saved.left, 2);
     assert.equal(saved.uploads, 1);
+    // Resuming an in-memory report only checks the session. It must not grant a new upload.
+    for (let i = 0; i < 2; i++) {
+      const resumed = await api.run(next.token, { action: 'status', guard: saved.guard });
+      assert.equal(resumed.guard, saved.guard);
+      assert.equal(resumed.uploads, 1);
+      assert.equal(resumed.left, 2);
+    }
+    await assert.rejects(next.check(), { status: 428 });
     await api.run(next.token, { action: 'logout' });
     await assert.rejects(api.run(next.token, { action: 'status' }), { status: 401 });
   },

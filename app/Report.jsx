@@ -227,6 +227,8 @@ function SaveReport({ data, dialogRef: ref }) {
 }
 export default function Report({
   data: initialData,
+  draft,
+  onDraft,
   page,
   navigate,
   choose,
@@ -442,6 +444,8 @@ export default function Report({
               key={(data.comparison?.textHash || 'sample') + revision}
               data={data}
               onEstimate={setSingle}
+              draft={draft}
+              onDraft={onDraft}
               standalone
               initialExtra={0}
               saved={saved}
@@ -511,9 +515,17 @@ export default function Report({
         )}
         <div className="reportFoot">
           <p className="notice">
-            {sample
-              ? 'These are example figures from fictional statements.'
-              : 'Check figures against your PDF. Estimates are for comparison only. We don’t give personal financial advice. Closing or refreshing clears this report.'}
+            {sample ? (
+              'These are example figures from fictional statements.'
+            ) : (
+              <>
+                Check figures against your PDF. Estimates are for comparison only. We don’t give personal
+                financial advice.{' '}
+                {plus
+                  ? 'Closing or refreshing clears this report.'
+                  : 'You can reopen this report in this tab without a code. Signing out, refreshing or closing the tab clears it.'}
+              </>
+            )}
           </p>
           <button className="link inline" onClick={guides}>
             <BookOpen size={18} />

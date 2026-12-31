@@ -898,6 +898,8 @@ function DemoCode({ code, confirm }) {
 export function FreeDashboard({
   demoUploads,
   recordUpload,
+  resume,
+  clearReport,
   profile,
   choose,
   used = [],
@@ -911,6 +913,7 @@ export function FreeDashboard({
 }) {
   const demo = !profile;
   function ask(code) {
+    if (code === (active ?? closed)) return review(code);
     pick(Math.floor(code / months.length));
     period(code % months.length);
     open('code');
@@ -943,7 +946,7 @@ export function FreeDashboard({
     const index = Math.floor(code / months.length),
       selected = code % months.length;
     select(code);
-    if (code !== closed || active != null) payment(String(cards[index][selected].paid));
+    if (code !== (active ?? closed)) payment(String(cards[index][selected].paid));
     setClosed(null);
     open(null);
     jump('progress');
@@ -956,6 +959,7 @@ export function FreeDashboard({
     open('pick');
   }
   const compare = () => {
+    if (active == null && resume) return resume('repayments');
     if (active == null && closed != null) select(closed);
     jump('plan');
   };
@@ -970,11 +974,27 @@ export function FreeDashboard({
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
   const estimate = valid && simulate([row], [Number(amount)], m);
   const sample = active == null;
-  const reopenPDF = !demo && profile.uploads > 0 && closed == null;
-  const canReopen = closed != null || reopenPDF;
+  const reopenPDF = !demo && !resume && profile.uploads > 0 && closed == null;
+  const retained = !!resume || closed != null;
+  const canReopen = retained || reopenPDF;
+  function discard() {
+    if (resume) clearReport();
+    else {
+      setClosed(null);
+      payment('350');
+    }
+  }
 
   const title = demo ? 'Free preview' : 'Free';
-  const action = demo ? (left ? 'Choose sample' : 'Reopen sample') : left ? 'Choose a PDF' : 'Reopen a PDF';
+  const action = demo
+    ? left
+      ? 'Choose sample'
+      : 'Reopen sample'
+    : resume
+      ? 'Choose another PDF'
+      : left
+        ? 'Choose a PDF'
+        : 'Reopen a PDF';
   const offer = demo ? 'Explore Plus' : 'Try Plus';
   const allowanceInfo = (
     <div className="freeMeter">
@@ -1073,64 +1093,77 @@ export function FreeDashboard({
           <section className="pane reopenCheck">
             <div>
               <h2>
-                {reopenPDF
-                  ? 'Already checked a PDF?'
-                  : names[Math.floor(closed / months.length)] + ' · ' + label(closed % months.length)}
+                {resume
+                  ? 'Your last statement'
+                  : reopenPDF
+                    ? 'Already checked a PDF?'
+                    : names[Math.floor(closed / months.length)] + ' · ' + label(closed % months.length)}
               </h2>
               <p>
-                {reopenPDF
-                  ? 'Choose the same PDF again and enter a fresh email code. Repeats this month are free. We don’t keep your PDF.'
-                  : 'Resume this sample without using another check.'}
+                {retained
+                  ? 'Reopen in this tab without another code or using a monthly check.'
+                  : 'Choose the same PDF again and enter a fresh email code. Repeats this month are free. We don’t keep your PDF.'}
               </p>
             </div>
             <Button
               className="cta compact"
               disabled={!!busy}
-              onClick={reopenPDF ? add : () => review(closed)}
+              onClick={resume ? () => resume() : reopenPDF ? add : () => review(closed)}
             >
-              <RotateCcw size={17} /> {reopenPDF ? 'Reopen a PDF' : 'Reopen statement'}
+              <RotateCcw size={17} />{' '}
+              {resume && busy ? busy : reopenPDF ? 'Reopen a PDF' : 'Reopen statement'}
             </Button>
+            {retained && (
+              <button className="link clearReport" disabled={!!busy} onClick={discard}>
+                <X size={16} />
+                Clear from this tab
+              </button>
+            )}
           </section>
         )}
         {sample && view === 'progress' && allowanceInfo}
         {sample && view === 'progress' ? (
-          <div className="accountGrid freeStart">
-            <section className="pane">
-              <div className="starterArt" aria-hidden="true">
-                <CardIcon id={0} />
-                <span>
-                  <FileText size={22} /> <i />
-                  <i />
-                  <i />
-                </span>
-              </div>
-              <h2>Where did my payment go?</h2>
-              <p>
-                See how spending, refunds and interest affected your balance. Check the minimum payment and
-                when it’s due.
-              </p>
-              <button className="link" onClick={demo ? add : () => review(5)}>
-                {demo ? 'Choose an example' : 'See a sample statement'}
-                <ArrowRight size={16} />
-              </button>
-            </section>
-            <section className="pane planShortcut">
-              <div className="starterArt" aria-hidden="true">
-                <svg viewBox="0 0 158 78" fill="none" width="152">
-                  <path d="M3 10H155M3 38H155M3 66H155" stroke="#ddcde7" strokeDasharray="3 3" />
-                  <path d="M5 12Q81 27 152 66" stroke="#b990ce" strokeWidth="3" strokeLinecap="round" />
-                  <path d="M5 12Q60 28 92 66" stroke="#743692" strokeWidth="3" strokeLinecap="round" />
-                  <circle cx="92" cy="66" r="5" fill="#743692" />
-                  <circle cx="152" cy="66" r="5" fill="#b990ce" />
-                </svg>
-              </div>
-              <h2>When could I pay it off?</h2>
-              <p>Explore monthly payments and see how the estimated finish date and total interest change.</p>
-              <button className="link" onClick={compare}>
-                Try a sample plan <ArrowRight size={16} />
-              </button>
-            </section>
-          </div>
+          retained ? null : (
+            <div className="accountGrid freeStart">
+              <section className="pane">
+                <div className="starterArt" aria-hidden="true">
+                  <CardIcon id={0} />
+                  <span>
+                    <FileText size={22} /> <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+                <h2>Where did my payment go?</h2>
+                <p>
+                  See how spending, refunds and interest affected your balance. Check the minimum payment and
+                  when it’s due.
+                </p>
+                <button className="link" onClick={demo ? add : () => review(5)}>
+                  {demo ? 'Choose an example' : 'See a sample statement'}
+                  <ArrowRight size={16} />
+                </button>
+              </section>
+              <section className="pane planShortcut">
+                <div className="starterArt" aria-hidden="true">
+                  <svg viewBox="0 0 158 78" fill="none" width="152">
+                    <path d="M3 10H155M3 38H155M3 66H155" stroke="#ddcde7" strokeDasharray="3 3" />
+                    <path d="M5 12Q81 27 152 66" stroke="#b990ce" strokeWidth="3" strokeLinecap="round" />
+                    <path d="M5 12Q60 28 92 66" stroke="#743692" strokeWidth="3" strokeLinecap="round" />
+                    <circle cx="92" cy="66" r="5" fill="#743692" />
+                    <circle cx="152" cy="66" r="5" fill="#b990ce" />
+                  </svg>
+                </div>
+                <h2>When could I pay it off?</h2>
+                <p>
+                  Explore monthly payments and see how the estimated finish date and total interest change.
+                </p>
+                <button className="link" onClick={compare}>
+                  Try a sample plan <ArrowRight size={16} />
+                </button>
+              </section>
+            </div>
+          )
         ) : (
           <>
             {view === 'progress' ? (
@@ -1308,7 +1341,10 @@ export function FreeDashboard({
       )}
       {demo && popup === 'pick' && (
         <Popup title="Choose a sample" close={() => open(null)}>
-          <p>Each upload needs its own code. Reopening a statement won’t use another check.</p>
+          <p>
+            You can resume a sample still open in this tab without a code. New uploads need a code. Repeats
+            are free.
+          </p>
           <div className="freePicks">
             <label>
               Card

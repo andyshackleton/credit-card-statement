@@ -112,6 +112,17 @@
   max-width: 42em;
   margin-top: 6px;
 }
+.reopenCheck .clearReport {
+  justify-content: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+}
+@media (max-width: 990px) {
+  .reopenCheck .clearReport {
+    width: 100%;
+    margin: -8px 0 -10px;
+  }
+}
 .reopenCheck .cta {
   flex-shrink: 0;
 }

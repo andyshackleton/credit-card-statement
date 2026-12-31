@@ -52,12 +52,12 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'Your PDF is read in this browser. Free sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
+      'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
   },
   {
     title: 'How do I return next month?',
     content:
-      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
+      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, open My account and choose a card to view its history or add a month. During the same visit, Free lets you reopen your last report in this tab without another code. After refreshing, closing the tab or signing out, choose the PDF again.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -99,6 +99,39 @@ export default function App() {
     pending = useRef(null),
     intent = useRef(null),
     authEpoch = useRef(0);
+  // Only the parsed result of a successful Free check belongs to this visit.
+  // Keep it separate from the open report so an upgrade cannot save a closed one.
+  const [freeReport, setFreeReport] = useState(null);
+  const [planDraft, setPlanDraft] = useState(null);
+  const canResume = !!freeReport && !!profile?.guard && !profile.plus && freeReport.guard === profile.guard;
+  function clearFreeReport() {
+    setFreeReport(null);
+    setPlanDraft(null);
+    setCloudError('');
+  }
+  async function resumeFree(where = 'overview') {
+    if (busy || !canResume) return;
+    const epoch = authEpoch.current;
+    setCloudError('');
+    setBusy('Reopening…');
+    try {
+      const current = await request('status', { guard: profile.guard });
+      if (epoch !== authEpoch.current) return;
+      if (!current.signedIn || current.plus || current.guard !== freeReport.guard) {
+        resetSession();
+        return;
+      }
+      setProfile(current);
+      setCard(null);
+      setReportPlus(false);
+      setData(freeReport.data);
+      go(where);
+    } catch (e) {
+      if (epoch === authEpoch.current) setCloudError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
   function closeModal() {
     pending.current = null;
     intent.current = null;
@@ -110,7 +143,7 @@ export default function App() {
     visitEmail.current = '';
     setProfile(null);
     setCard(null);
-    setCloudError('');
+    clearFreeReport();
     go('home');
   }
   useEffect(() => {
@@ -130,10 +163,12 @@ export default function App() {
         else setProfile(current);
       } catch {}
     }
+    const timeout = !profile.plus ? window.setTimeout(resetSession, 12 * 60 * 60 * 1000) : null;
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', refresh);
     return () => {
       mounted = false;
+      window.clearTimeout(timeout);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('pageshow', refresh);
     };
@@ -237,6 +272,11 @@ export default function App() {
     choose('overview');
   }
   function verified(user, email) {
+    clearFreeReport();
+    if (data && data !== example) {
+      setData(null);
+      setPage('member');
+    }
     visitEmail.current = user.plus ? '' : email;
     authEpoch.current++;
     setProfile(user);
@@ -293,6 +333,7 @@ export default function App() {
     try {
       const current = await commit(profile, 'enable', { consent: true });
       authEpoch.current++;
+      clearFreeReport();
       if (data && data !== example) {
         const row = summarise(data);
         let id = null;
@@ -383,6 +424,7 @@ export default function App() {
         if (e.status !== 401) setModal('accountError');
         return;
       }
+      if (!user.plus) setFreeReport({ guard: user.guard, data: d });
       setCard(savedCard);
       setReportPlus(user.plus);
       setData(d);
@@ -476,6 +518,8 @@ export default function App() {
           <FreeDashboard
             profile={profile}
             choose={() => addToCard(null)}
+            resume={canResume ? resumeFree : null}
+            clearReport={clearFreeReport}
             upgrade={invite}
             exit={() => go('home')}
             guides={guides}
@@ -704,6 +748,8 @@ export default function App() {
           ) : (
             <Report
               profile={data === example ? null : profile}
+              draft={canResume && data === freeReport.data ? planDraft : null}
+              onDraft={canResume && data === freeReport.data ? setPlanDraft : undefined}
               cardId={activeCard}
               sync={(action, values) => commit(profile, action, values)}
               account={openAccount}
@@ -842,8 +888,8 @@ export default function App() {
               <p>
                 We send your email address to Resend for sign-in and use a keyed identifier in our database.
                 Each visit starts signed out. A temporary cookie and this tab keep your session active for up
-                to 12 hours. Free asks for a new code for every upload after your first verification. You can
-                remove saved cards in My account.
+                to 12 hours. Reopening your last Free report here needs no code. Clear it from My account,
+                sign out or refresh this tab to remove it. You can remove saved cards in My account.
               </p>
               {primary}
             </>
