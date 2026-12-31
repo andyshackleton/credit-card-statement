@@ -123,3 +123,8 @@
   color: inherit;
   font: inherit;
 }
+
+.verifyForm .senderNote {
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { previewSender, senderAddress } from './sender.mjs';
 import { LockKeyhole, Mail, Plus, LogOut, ArrowRight, Check, WalletCards, Trash2 } from 'lucide-react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
@@ -78,6 +79,11 @@ export function Verify({ hasFile, done, busy, setBusy }) {
           ? 'Enter the 8-digit code sent to ' + email + '. It expires in 10 minutes.'
           : 'We’ll email you a one-time code. Enter it here to continue. No password or payment needed.'}
       </p>
+      {previewSender && (
+        <p className="smallPrint senderNote">
+          During this preview, your code comes from <strong>{senderAddress}</strong>.
+        </p>
+      )}
       {sent ? (
         <Input
           key="pin"
@@ -127,8 +133,8 @@ export function Verify({ hasFile, done, busy, setBusy }) {
         </button>
       ) : (
         <p className="smallPrint">
-          Free includes three different statements each calendar month. We keep a private check count and
-          repeat-check markers. Only Plus saves monthly figures.
+          Check three different statements free each month. We recognise repeat checks so they don’t count
+          twice. Only Plus saves monthly figures.
         </p>
       )}
     </form>
