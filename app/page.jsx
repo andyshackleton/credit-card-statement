@@ -28,7 +28,9 @@ import './journey.css';
 import './editions.css';
 import Portfolio, { FreeDashboard } from './Portfolio';
 import './portfolio.css';
-import { Member, Verify, Consent, ChooseCard, request, nextCard } from './Member';
+import { WorkspaceExample } from './WorkspaceExample';
+import { Member } from './SavedPlus';
+import { Verify, Consent, ChooseCard, request, nextCard } from './Member';
 import { summarise } from './history.mjs';
 import './member.css';
 import './statement.css';
@@ -53,12 +55,12 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, due dates, alert settings, spending, interest, fees, credit limit, annual purchase rate and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
+      'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends statement dates, balances, payments, minimums, due dates, alert settings, spending, interest, fees, credit limit, purchase rate, whether a single rate applies, nicknames and any saved payment scenario and target month to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
   },
   {
     title: 'How do I return next month?',
     content:
-      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, open My account and choose a card to view its history or add a month. During the same visit, Free lets you reopen your last report in this tab without another code. After refreshing, closing the tab or signing out, choose the PDF again.',
+      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, sign in to see your saved figures in My Progress or explore payments in My Plan without choosing a PDF. During the same visit, Free lets you reopen your last report in this tab without another code. After refreshing, closing the tab or signing out, choose the PDF again.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -256,7 +258,9 @@ export default function App() {
       file.current.click();
     }
   }
+  const [memberView, setMemberView] = useState('progress');
   function openAccount() {
+    setMemberView('progress');
     if (busy) return;
     pending.current = null;
     intent.current = null;
@@ -273,6 +277,7 @@ export default function App() {
     choose('overview');
   }
   function verified(user, email) {
+    setMemberView('progress');
     clearFreeReport();
     if (data && data !== example) {
       setData(null);
@@ -457,8 +462,14 @@ export default function App() {
     },
     guides = () => setModal('guides'),
     help = () => go('home', 'faq'),
-    progress = () => jump('progress'),
-    repay = () => jump('plan');
+    navigate = (tab) => {
+      if (profile?.plus) {
+        setMemberView(tab);
+        go('member');
+      } else jump(tab);
+    },
+    progress = () => navigate('progress'),
+    repay = () => navigate('plan');
   const links = [
     ['How it works', FileSearch, how],
     ['Free & Plus', WalletCards, () => go('home', 'repayments')],
@@ -469,7 +480,7 @@ export default function App() {
   useEffect(() => {
     function followLink() {
       const hash = location.hash.slice(1);
-      if (['plus', 'plus-plan', 'start', 'free-account', 'free-return'].includes(hash)) {
+      if (['plus-dashboard', 'plus', 'plus-plan', 'start', 'free-account', 'free-return'].includes(hash)) {
         setEntry(hash);
         go('account');
         return;
@@ -517,7 +528,9 @@ export default function App() {
           parse(selected);
         }}
       />
-      {page === 'account' ? (
+      {page === 'account' && entry === 'plus-dashboard' ? (
+        <WorkspaceExample exit={() => walkthrough('home')} />
+      ) : page === 'account' ? (
         <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
       ) : page === 'member' && profile && !profile.plus ? (
         <div className="accountPreview">
@@ -536,15 +549,10 @@ export default function App() {
         </div>
       ) : page === 'member' && profile ? (
         <div className="accountPreview">
-          <header className="wrap appHead">
-            <Logo onClick={() => go('home')} />
-            <button className="link" onClick={() => go('home')}>
-              Back to home
-            </button>
-          </header>
           <Member
+            initialView={memberView}
             {...{ profile, logout, remove, busy }}
-            saveReminder={(settings) => commit(profile, 'reminder', settings)}
+            save={(action, values) => commit(profile, action, values)}
             choose={addToCard}
             error={cloudError}
             back={() => go('home')}
@@ -709,8 +717,8 @@ export default function App() {
                   [
                     'Repayments',
                     [
-                      ['My Progress · Sample', ChartSpline, progress],
-                      ['My Plan · Sample', CalendarDays, repay],
+                      ['My Progress · Sample', ChartSpline, () => jump('progress')],
+                      ['My Plan · Sample', CalendarDays, () => jump('plan')],
                       ['Compare monthly payments', ChartSpline, () => choose('repayments')],
                       ['Multiple cards · Plus preview', WalletCards, () => choose('cards')],
                     ],
@@ -731,12 +739,13 @@ export default function App() {
                   <div className="footerStart">
                     <Logo onClick={() => go('home')} />
                     <button onClick={how}>How it works</button>
-                    <button onClick={() => walkthrough('plus')}>Plus dashboard demo</button>
+                    <button onClick={() => walkthrough('plus-dashboard')}>Plus dashboard demo</button>
+                    <button onClick={() => walkthrough('plus')}>Plus walkthrough</button>
                     <button onClick={() => walkthrough('free-account')}>Free dashboard</button>
                     <button onClick={() => walkthrough('start')}>First Free upload</button>
                     <button onClick={() => walkthrough('free-return')}>Returning Free upload</button>
-                    <button onClick={progress}>My Progress · Sample</button>
-                    <button onClick={repay}>My Plan · Sample</button>
+                    <button onClick={() => jump('progress')}>My Progress · Sample</button>
+                    <button onClick={() => jump('plan')}>My Plan · Sample</button>
                     <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
                     <button onClick={() => go('home', 'repayments')}>Free &amp; Plus</button>
                     <button onClick={() => sample('cards')}>Two-card sample · Plus</button>

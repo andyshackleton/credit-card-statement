@@ -1,3 +1,4 @@
+import { mixedRates } from './saved-plan.mjs';
 import { statementDay } from '../public/payoff.mjs';
 
 import { paymentDay, validDue } from './reminders.mjs';
@@ -5,7 +6,7 @@ import { purchaseRate } from './card-facts.mjs';
 
 // Monetary figures are integer pence. Store a rate to four decimal places
 // as an integer and only an enumerated basis. Older summaries omit these.
-const optional = ['creditLimit', 'purchaseRate', 'rateBasis', 'dueDay'];
+const optional = ['creditLimit', 'purchaseRate', 'rateBasis', 'dueDay', 'minimum', 'planType', 'issued'];
 const fields = ['previousBalance', 'balance', 'interest', 'fees', 'paymentsReceived', 'spending'];
 const validAmount = (value) => Number.isSafeInteger(value) && Math.abs(value) <= 1e12;
 export const monthLabel = (key) =>
@@ -30,6 +31,10 @@ export function summarise(report) {
   const spend = report.balanceBreakdown?.find((line) => line.label === 'New spending');
   const refund = report.balanceBreakdown?.find((line) => line.label === 'Refunds');
   if (spend) row.spending = Math.round(spend.value * 100) + Math.round((refund?.value ?? 0) * 100);
+  row.issued = date.getDate();
+  row.planType = mixedRates(report) ? 2 : 1;
+  const minimum = Math.round(report.metrics.minimum?.value * 100);
+  if (!report.conflicts.includes('minimum') && validAmount(minimum) && minimum > 0) row.minimum = minimum;
   const dueDay = paymentDay(report, date);
   if (dueDay != null) row.dueDay = dueDay;
   const limit = Math.round(report.metrics.creditLimit?.value * 100);
@@ -49,6 +54,23 @@ function clean(row) {
   for (const k of fields) {
     if (row[k] !== null && !validAmount(row[k])) throw Error('Invalid monthly figure.');
     item[k] = row[k];
+  }
+  if (row.issued != null) {
+    if (
+      !Number.isInteger(row.issued) ||
+      row.issued < 1 ||
+      row.issued > new Date(Math.floor(row.month / 12), (row.month % 12) + 1, 0).getDate()
+    )
+      throw Error('Invalid statement date.');
+    item.issued = row.issued;
+  }
+  if (row.planType != null) {
+    if (![1, 2].includes(row.planType)) throw Error('Invalid rate information.');
+    item.planType = row.planType;
+  }
+  if (row.minimum != null) {
+    if (!validAmount(row.minimum) || row.minimum <= 0) throw Error('Invalid minimum.');
+    item.minimum = row.minimum;
   }
   if (row.dueDay != null) {
     if (!validDue(row.dueDay, row.month) || row.balance <= 0) throw Error('Invalid payment date.');

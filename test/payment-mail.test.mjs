@@ -157,7 +157,10 @@ test(
     assert.deepEqual(mail[0].m.to, [email]);
     assert.match(mail[0].m.subject, /in 3 days/);
     assert.equal((await queue()).find((m) => m.sent_at).sealed, null);
-    await run(2, { action: 'edit', card: 1, rows: [row], payment: 2500 });
+    const plan = await run(2, { action: 'plan', entries: [{ id: 1, payment: 2500 }], target: null });
+    assert.equal((await vault()).email, email);
+    assert.equal(plan.cards[0].emailAlert, true);
+    assert.ok(!JSON.stringify(plan).includes(email));
     assert.equal((await runWorker()).accepted, 0);
     await run(3, { action: 'add', card: 2, row: { ...row, dueDay: today } });
     await run(4, { ...settings, card: 2 });

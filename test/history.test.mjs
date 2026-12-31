@@ -5,6 +5,7 @@ import { summarise, combine, monthLabel, totalFor, protect, unlock } from '../ap
 const dec = summarise(example);
 const nov = {
   ...dec,
+  issued: 30,
   month: dec.month - 1,
   dueDay: Date.UTC(2026, 11, 25) / 86400000,
   previousBalance: 250000,
@@ -16,6 +17,9 @@ const nov = {
 test('private history includes only month and allowed numeric statement figures', () => {
   assert.deepEqual(dec, {
     month: 2026 * 12 + 11,
+    issued: 31,
+    minimum: 6200,
+    planType: 1,
     previousBalance: 215000,
     balance: 240000,
     interest: 2940,

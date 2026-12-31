@@ -1,7 +1,8 @@
+import { mixedRates } from './saved-plan.mjs';
 import { useState, useEffect } from 'react';
 import { Input } from './arc/input/input';
 import { Button } from './arc/button/button';
-import { projectPayoff, statementDay, monthlyInterestRate, paymentForMonths } from '../public/payoff.mjs';
+import { projectPayoff, statementDay, paymentForMonths } from '../public/payoff.mjs';
 import { example } from './sample.mjs';
 import { Calculator, Info } from 'lucide-react';
 export const gbp = (v, fixed = false) =>
@@ -14,7 +15,7 @@ export const gbp = (v, fixed = false) =>
         maximumFractionDigits: 2,
       });
 const months = (n) => n + ' month' + (n === 1 ? '' : 's');
-export function Chart({ a, b, base, pay, compare = base !== pay, scenario = false }) {
+export function Chart({ a, b, base, pay, compare = base !== pay, scenario = false, draftPlan = false }) {
   const end = Math.max(a.months, b.months);
   const line = (d) =>
     d.balances
@@ -31,7 +32,7 @@ export function Chart({ a, b, base, pay, compare = base !== pay, scenario = fals
           </span>
         )}
         <span>
-          {scenario ? (compare ? 'New · ' : 'Saved · ') : ''}
+          {scenario ? (compare ? 'New · ' : draftPlan ? 'Draft · ' : 'Saved · ') : ''}
           {gbp(pay)}
           {scenario ? ' initially' : ' a month'}
         </span>
@@ -99,13 +100,7 @@ export function Plan({
   const due = statementDay(m.due?.value),
     date = statementDay(m.statementDate?.value);
   const stale = !sample && ((due && due < today) || (date && today - date > 45 * 86400000));
-  const mixed =
-    !sample &&
-    (data.comparison?.promotional ||
-      m.promoEnd ||
-      data.conflicts.includes('rates') ||
-      data.conflicts.includes('promoEnd') ||
-      rates.some((r) => monthlyInterestRate(r.value, r.basis) !== monthlyInterestRate(rate, basis)));
+  const mixed = !sample && mixedRates(data);
   if (stale || mixed || !(balance > 0) || !(minimum > 0) || rate == null)
     return (
       <section className="empty">

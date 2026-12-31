@@ -1,5 +1,5 @@
 import { mailJobs } from './payment-mail.mjs';
-import { historyChange } from '../app/records.mjs';
+import { historyChange, nickname } from '../app/records.mjs';
 import { code, normalise, ticket, same } from './security.mjs';
 
 export class AccountError extends Error {
@@ -97,7 +97,7 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
     }
     if (action !== 'status')
       requireValue(same(guard, body.guard), 'The signed-in account changed. Please refresh.', 409);
-    const write = ['add', 'edit', 'remove', 'reminder'].includes(action);
+    const write = ['add', 'edit', 'remove', 'reminder', 'plan', 'names'].includes(action);
     requireValue(write || ['status', 'enable', 'check', 'resume'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);
@@ -134,12 +134,22 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       throw Error('Invalid history state');
     const history = sealed ? open(id, version, sealed) : [];
     let cards = Array.isArray(history) ? history : history.cards;
-    let email = history.email;
+    let { email, displayName, target } = history;
     const existing = action === 'reminder' && cards.find((c) => c.id === body.card);
     if (write) {
       requireValue(body.version === version, stale, 409);
       try {
         cards = historyChange(cards, body);
+        if (action === 'names') displayName = nickname(body.displayName);
+        if (action === 'plan') {
+          if (
+            body.target !== null &&
+            (!Number.isInteger(body.target) || body.target < 24000 || body.target > 25800)
+          )
+            throw Error('Check your target month.');
+          target = body.target;
+        }
+        if (!cards.length) target = undefined;
       } catch (e) {
         throw new AccountError(
           400,
@@ -166,7 +176,11 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
         }
       }
       if (!cards.some((c) => c.emailAlert)) email = undefined;
-      const encrypted = seal(id, version + 1, email ? { cards, email } : cards);
+      const encrypted = seal(
+        id,
+        version + 1,
+        email || displayName || target ? { cards, email, displayName, target } : cards,
+      );
       requireValue(encrypted.length <= 1048576, 'The preview history is full. Remove an older month first.');
       // Updating the revision is conditional inside the database transaction.
       const saved = await call({
@@ -179,7 +193,7 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       if (!saved.ok || saved.version !== version + 1) throw Error('Save not confirmed');
       version = saved.version;
     }
-    return { ...result, version, cards };
+    return { ...result, version, cards, ...(displayName && { displayName }), ...(target && { target }) };
   }
   return {
     start,

@@ -10,7 +10,33 @@ export function cardNumber(value) {
   if (!Number.isInteger(value) || value < 1 || value > 20) throw Error('Choose a card from 1 to 20.');
   return value;
 }
+export function nickname(name) {
+  if (typeof name !== 'string' || name.length > 22 || (name && !/^[\p{L}][\p{L} '’.-]*$/u.test(name)))
+    throw Error('Choose a nickname with up to 22 letters and no numbers.');
+  return name.trim();
+}
 export function historyChange(cards, op) {
+  if (op.action === 'plan' || op.action === 'names') {
+    const entries = op.entries;
+    if (
+      !Array.isArray(entries) ||
+      entries.length !== cards.length ||
+      new Set(entries.map((e) => cardNumber(e.id))).size !== cards.length
+    )
+      throw Error('Check your saved cards.');
+    const updated = cards.map((c) => {
+      const entry = entries.find((e) => e.id === c.id);
+      if (!entry) throw Error('Check your saved cards.');
+      if (op.action === 'names') return { ...c, name: nickname(entry.name) };
+      const payment = entry.payment;
+      if (payment !== null && (!Number.isSafeInteger(payment) || payment <= 0 || payment > 1e12))
+        throw Error('Check your monthly amount.');
+      return { ...c, payment };
+    });
+    const names = updated.map((c) => c.name?.toLowerCase()).filter(Boolean);
+    if (new Set(names).size !== names.length) throw Error('Choose a different nickname for each card.');
+    return updated;
+  }
   const id = cardNumber(op.card);
   const current = cards.find((c) => c.id === id);
   if (op.action === 'reminder') {
@@ -42,7 +68,7 @@ export function historyChange(cards, op) {
       throw Error('Check your monthly amount.');
   } else throw Error('Choose an existing card.');
   if (rows.length > 600) throw Error('This card has reached the preview limit.');
-  // No PDF content, account numbers, user-entered strings or parser metadata.
+  // No PDF content, account numbers, free text from the statement or parser metadata.
   return [...cards.filter((c) => c.id !== id), { ...current, id, rows, payment }].sort((a, b) => a.id - b.id);
 }
 export function totals(cards) {

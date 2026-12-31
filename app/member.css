@@ -409,3 +409,157 @@
 .demoMail b {
   font-variant-numeric: tabular-nums;
 }
+.memberSpace [hidden] {
+  display: none;
+}
+.memberSpace .savedOverview {
+  scroll-margin-top: 18px;
+}
+.memberSpace .savedNote,
+.savedChecks {
+  background: #f7f3fb;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.savedMonths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 16px 0;
+}
+.savedMonths button {
+  padding: 10px 4px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+  border-radius: 12px;
+  background: #faf8fc;
+  overflow-wrap: anywhere;
+}
+.savedMonths button[aria-pressed='true'] {
+  background: #ede2f6;
+  color: var(--accent);
+}
+.savedName {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.savedName button {
+  color: var(--text-secondary);
+  padding: 10px;
+}
+.accountDialog .editProfile {
+  margin-bottom: 20px;
+}
+.savedChecks {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.savedChecks input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+.savedResults dd {
+  max-width: 70%;
+  text-align: right;
+}
+.savedResults > div {
+  border-top: 1px solid var(--border);
+  padding-block: 12px;
+  font-size: 0.93rem;
+}
+.savedEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-block: 60px;
+}
+.savedEmpty h2 {
+  margin-top: 14px;
+}
+.savedEmpty p {
+  max-width: 480px;
+}
+.savedEmpty svg {
+  color: var(--accent);
+}
+.memberSpace .pane,
+.accountDialog .dialogItem {
+  overflow-wrap: anywhere;
+}
+.memberSpace .goalLabel,
+.memberSpace .paySum {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.memberSpace .scenarioRow input {
+  font-size: 16px;
+}
+.memberSpace .cardLine {
+  max-height: 128px;
+}
+.memberSpace .portfolioPlot {
+  margin-bottom: 38px;
+}
+.memberSpace .forecastPanel {
+  scroll-margin-top: 16px;
+}
+.memberSpace .mobileEstimate {
+  display: none;
+}
+@media (max-width: 990px) {
+  .memberSpace .mobileEstimate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: linear-gradient(110deg, #f0e6f8, #f5eff9);
+    color: var(--accent);
+    border: 1px solid #e7d9f0;
+    padding: 15px 18px;
+    border-radius: 17px;
+  }
+  .memberSpace .welcome {
+    align-items: center;
+    text-align: center;
+  }
+  .memberSpace .planWelcome .cta {
+    display: none;
+  }
+  .memberSpace .accountGrid .forecastPanel {
+    outline-offset: 3px;
+  }
+}
+@media (max-width: 650px) {
+  .accountPreview .memberSpace .welcome {
+    margin: 17px 0 14px;
+    gap: 9px;
+  }
+  .memberSpace .chartAmount {
+    margin-top: 14px;
+  }
+  .memberSpace .savedOverview .portfolioPlot {
+    height: clamp(95px, 14dvh, 128px);
+  }
+  .memberSpace .savedOverview .portfolioPlot button span {
+    padding: 2px 4px;
+  }
+  .memberSpace .mobileEstimate {
+    font-size: 0.92rem;
+  }
+  .memberSpace .cardLine {
+    max-height: none;
+  }
+}
+.memberSpace .portfolioPlot button span {
+  white-space: nowrap;
+}

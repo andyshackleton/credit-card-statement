@@ -58,6 +58,8 @@ test(
       guard = (await run('status')).guard;
     }
     await assert.rejects(run('reminder', { card: 1, days: 3 }), { status: 403 });
+    await assert.rejects(run('plan'), { status: 403 });
+    await assert.rejects(run('names'), { status: 403 });
     await assert.rejects(run('add'), { status: 403 });
     await assert.rejects(run('enable'), { status: 403 });
     await assert.rejects(accounts(opts).run(token, { action: 'enable', guard, consent: true }), {
@@ -143,7 +145,20 @@ test(
     assert.equal(restored.alertDays, 7);
     assert.equal(restored.rows[0].dueDay, row.dueDay);
     await assert.rejects(run('reminder', { card: 1, days: 4, version: 3 }), { status: 409 });
-    assert.deepEqual((await run('remove', { card: 1, version: 4 })).cards, []);
+    await run('names', { version: 4, displayName: 'Alex', entries: [{ id: 1, name: 'Travel' }] });
+    const scenario = { version: 5, target: 2027 * 12 + 8, entries: [{ id: 1, payment: 41234 }] };
+    await assert.rejects(run('plan', { ...scenario, target: 'invalid' }), { status: 400 });
+    await run('plan', scenario);
+    await assert.rejects(run('plan', scenario), { status: 409 });
+    const state = await run('status');
+    assert.equal(state.displayName, 'Alex');
+    assert.equal(state.target, scenario.target);
+    assert.equal(state.cards[0].name, 'Travel');
+    assert.equal(state.cards[0].payment, 41234);
+    assert.equal(state.cards[0].alertDays, 7);
+    const cleared = await run('remove', { card: 1, version: 6 });
+    assert.deepEqual(cleared.cards, []);
+    assert.equal(cleared.target, undefined);
     await run('logout');
     await assert.rejects(run('status'), { status: 401 });
   },

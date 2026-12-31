@@ -373,7 +373,7 @@ export default function Report({
                   ? 'Saving changes…'
                   : profile?.plus
                     ? stored
-                      ? 'Card ' + cardId + ' · Monthly figures saved automatically'
+                      ? (stored.name || 'Card ' + cardId) + ' · Monthly figures saved automatically'
                       : 'No history saved. Check the date and balance in your PDF.'
                     : profile?.left + ' of 3 checks left this month')}
             </span>
