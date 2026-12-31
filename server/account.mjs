@@ -1,3 +1,4 @@
+import { mailJobs } from './payment-mail.mjs';
 import { historyChange } from '../app/records.mjs';
 import { code, normalise, ticket, same } from './security.mjs';
 
@@ -15,6 +16,7 @@ const expired = 'Your session has expired. Sign in again to continue.';
 const invalid = 'That link or code is invalid or has expired. Use the latest email or request another.';
 const stale = 'Your history changed in another tab. Refresh before saving.';
 const errors = {
+  address: [403, 'Use your verified sign-in address for payment reminders.'],
   proof: [428, 'Choose your PDF again to request a fresh code.'],
   session: [401, expired],
   code: [401, invalid],
@@ -24,7 +26,7 @@ const errors = {
   quota: [429, 'All three checks used. Reopen a checked PDF or try again next month.'],
   invalid: [400, 'Check the details and try again.'],
 };
-export function accounts({ rpc, keys, send, allowPlus = false }) {
+export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
   const { tag, seal, open } = keys;
   async function call(payload) {
     const result = await rpc(payload);
@@ -130,7 +132,10 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     let { version, sealed } = state;
     if (!Number.isSafeInteger(version) || version < 0 || version > 0 !== Boolean(sealed))
       throw Error('Invalid history state');
-    let cards = sealed ? open(id, version, sealed) : [];
+    const history = sealed ? open(id, version, sealed) : [];
+    let cards = Array.isArray(history) ? history : history.cards;
+    let email = history.email;
+    const existing = action === 'reminder' && cards.find((c) => c.id === body.card);
     if (write) {
       requireValue(body.version === version, stale, 409);
       try {
@@ -143,10 +148,34 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
             : 'Check the statement figures.',
         );
       }
-      const encrypted = seal(id, version + 1, cards);
+      if (
+        action === 'reminder' &&
+        body.emailAlert === true &&
+        (!existing?.emailAlert || (body.dueAlert === true && !existing.dueAlert))
+      ) {
+        requireValue(body.emailConsent === true, 'Confirm email reminders first.');
+        email ||= normalise(body.email);
+        requireValue(email, 'Sign in again to enable email reminders.');
+        try {
+          await prepareMail();
+        } catch {
+          throw new AccountError(
+            503,
+            'Email reminders are unavailable. Your previous settings are unchanged.',
+          );
+        }
+      }
+      if (!cards.some((c) => c.emailAlert)) email = undefined;
+      const encrypted = seal(id, version + 1, email ? { cards, email } : cards);
       requireValue(encrypted.length <= 1048576, 'The preview history is full. Remove an older month first.');
       // Updating the revision is conditional inside the database transaction.
-      const saved = await call({ op: 'save', session, version, sealed: encrypted });
+      const saved = await call({
+        op: 'save',
+        session,
+        version,
+        sealed: encrypted,
+        ...mailJobs(keys, id, cards, email),
+      });
       if (!saved.ok || saved.version !== version + 1) throw Error('Save not confirmed');
       version = saved.version;
     }

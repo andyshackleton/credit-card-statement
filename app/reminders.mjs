@@ -58,7 +58,17 @@ export function paymentAlerts(cards, today) {
       const remaining = due === null ? null : due - today;
       const start = due !== null && days > 0 ? due - days : null;
       const active = start !== null && today >= start && today <= due;
-      return { id: card.id, name: card.name || 'Card ' + card.id, days, due, remaining, start, active };
+      return {
+        emailAlert: card.emailAlert === true,
+        dueAlert: card.dueAlert === true,
+        id: card.id,
+        name: card.name || 'Card ' + card.id,
+        days,
+        due,
+        remaining,
+        start,
+        active,
+      };
     })
     .sort((a, b) => Number(b.active) - Number(a.active) || priority(a) - priority(b) || a.id - b.id);
 }

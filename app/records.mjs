@@ -16,7 +16,16 @@ export function historyChange(cards, op) {
   if (op.action === 'reminder') {
     if (!current || !validLead(op.days))
       throw Error('Choose a saved card and a reminder between 1 and 30 days, or switch it off.');
-    return cards.map((c) => (c.id === id ? { ...c, alertDays: op.days } : c));
+    const emailAlert = op.emailAlert === undefined ? !!current.emailAlert && !!op.days : op.emailAlert;
+    const dueAlert = op.dueAlert === undefined ? !!current.dueAlert && emailAlert : op.dueAlert;
+    if (
+      typeof emailAlert !== 'boolean' ||
+      typeof dueAlert !== 'boolean' ||
+      (emailAlert && !op.days) ||
+      (dueAlert && !emailAlert)
+    )
+      throw Error('Check your email reminder settings.');
+    return cards.map((c) => (c.id === id ? { ...c, alertDays: op.days, emailAlert, dueAlert } : c));
   }
   if (op.action === 'remove') {
     if (!current) throw Error('This card has already been removed.');
@@ -34,10 +43,7 @@ export function historyChange(cards, op) {
   } else throw Error('Choose an existing card.');
   if (rows.length > 600) throw Error('This card has reached the preview limit.');
   // No PDF content, account numbers, user-entered strings or parser metadata.
-  return [
-    ...cards.filter((c) => c.id !== id),
-    { id, rows, payment, ...(current?.alertDays != null ? { alertDays: current.alertDays } : {}) },
-  ].sort((a, b) => a.id - b.id);
+  return [...cards.filter((c) => c.id !== id), { ...current, id, rows, payment }].sort((a, b) => a.id - b.id);
 }
 export function totals(cards) {
   if (!cards.length) return [];

@@ -278,7 +278,7 @@ export default function App() {
       setData(null);
       setPage('member');
     }
-    visitEmail.current = user.plus ? '' : email;
+    visitEmail.current = email;
     authEpoch.current++;
     setProfile(user);
     if (pending.current) continueWithFile(user);
@@ -288,7 +288,12 @@ export default function App() {
     const epoch = authEpoch.current;
     if (!user) throw Error('Please sign in again.');
     try {
-      const updated = await request(action, { guard: user.guard, version: user.version, ...values });
+      const updated = await request(action, {
+        guard: user.guard,
+        version: user.version,
+        ...values,
+        ...(action === 'reminder' && values.emailConsent ? { email: visitEmail.current } : {}),
+      });
       if (epoch !== authEpoch.current) throw Error('Your sign-in changed. Please refresh.');
       setProfile(updated);
       return updated;
@@ -539,7 +544,7 @@ export default function App() {
           </header>
           <Member
             {...{ profile, logout, remove, busy }}
-            saveReminder={(card, days) => commit(profile, 'reminder', { card, days })}
+            saveReminder={(settings) => commit(profile, 'reminder', settings)}
             choose={addToCard}
             error={cloudError}
             back={() => go('home')}
@@ -888,10 +893,13 @@ export default function App() {
               <h2 id="title">Your PDF stays on your device.</h2>
               <p>{faq[3].content}</p>
               <p>
-                We send your email address to Resend for sign-in and use a keyed identifier in our database.
-                Each visit starts signed out. A temporary cookie and this tab keep your session active for up
-                to 12 hours. Reopening your last Free report here needs no code. Clear it from My account,
-                sign out or refresh this tab to remove it. You can remove saved cards in My account.
+                We use Resend for sign-in and a keyed identifier in our database. If you switch on Plus email
+                reminders, we also store your verified address encrypted. We decrypt it to send reminders
+                through Resend. Turning off the last email reminder removes the saved address and cancels
+                pending emails. Each visit starts signed out. A temporary cookie and this tab keep your
+                session active for up to 12 hours. Reopening your last Free report here needs no code. Clear
+                it from My account, sign out or refresh this tab to remove it. You can remove saved cards in
+                My account.
               </p>
               {primary}
             </>

@@ -385,7 +385,7 @@ export default function Report({
         {!plan && plus && profile?.plus && (
           <PaymentAlerts
             cards={profile.cards}
-            save={(card, days) => sync('reminder', { card, days })}
+            save={(settings) => sync('reminder', settings)}
             disabled={saving}
           />
         )}

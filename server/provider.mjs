@@ -1,3 +1,4 @@
+import { processPayments, enableSchedule } from './payment-mail.mjs';
 import { gateway } from './gateway.mjs';
 import { senderAddress, previewSender } from '../app/sender.mjs';
 import { accounts } from './account.mjs';
@@ -65,7 +66,7 @@ export async function send(email, proof, upload = false, origin) {
   });
   if (!response.ok) throw Error('Mail delivery failed');
 }
-export function backend(origin) {
+export function backend(origin, oidcToken) {
   const local = !process.env.VERCEL && process.env.SC_SUPABASE_URL?.startsWith('http://127.0.0.1:');
   if (
     !local &&
@@ -79,11 +80,21 @@ export function backend(origin) {
     key: process.env.SC_GATEWAY_KEY,
     local,
   });
+  const keys = secrets(process.env.SC_ID_KEY, process.env.SC_VAULT_KEY);
+  const mailEnabled = !!process.env.RESEND_API_KEY && (local || !!process.env.CRON_SECRET);
   return {
     ready,
+    runReminders: async () => {
+      if (!mailEnabled) throw Error('Mail disabled');
+      return processPayments({ rpc, keys });
+    },
     service: accounts({
       rpc,
-      keys: secrets(process.env.SC_ID_KEY, process.env.SC_VAULT_KEY),
+      keys,
+      prepareMail: async () => {
+        if (!mailEnabled) throw Error('Mail disabled');
+        if (!local) await enableSchedule(oidcToken);
+      },
       send: (email, proof, upload) => send(email, proof, upload, origin),
       allowPlus: process.env.SC_PLUS_PREVIEW === '1',
     }),

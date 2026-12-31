@@ -57,7 +57,7 @@ export async function POST(req) {
   const token = req.cookies.get(cookie)?.value;
   if (body.action === 'status' && !token) return json({ signedIn: false });
   try {
-    const { service } = backend(origin);
+    const { service } = backend(origin, req.headers.get('x-vercel-oidc-token'));
     if (body.action === 'start') {
       if (!process.env.RESEND_API_KEY)
         return json({ error: 'Email sign-in is being set up. You can still explore the samples.' }, 503);

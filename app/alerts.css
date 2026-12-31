@@ -177,3 +177,67 @@
   color: var(--text-secondary);
   line-height: 1.5;
 }
+.alertDialog .emailSettings {
+  display: grid;
+  gap: 5px;
+  color: var(--foreground);
+}
+.alertDialog .emailSettings label,
+.alertBar small.mailOn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.92rem;
+  font-weight: 510;
+  cursor: pointer;
+}
+.alertBar small.mailOn {
+  font-size: 0.79rem;
+  min-height: 20px;
+  color: var(--accent);
+}
+.emailSettings svg {
+  color: var(--accent);
+}
+.emailSettings small {
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.alertDialog .emailSettings input {
+  appearance: none;
+  flex: none;
+  margin: 0 0 0 auto;
+  cursor: pointer;
+  padding: 3px;
+  height: 26px;
+  width: 44px;
+  background: #837c92;
+  border: 0;
+  border-radius: 26px;
+}
+.emailSettings input::before {
+  display: block;
+  content: '';
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+}
+.alertDialog .emailSettings input:checked {
+  background: var(--accent);
+}
+.emailSettings input:checked::before {
+  transform: translateX(18px);
+}
+.emailSettings input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.alertDialog fieldset {
+  gap: 12px;
+}
+.alertDialog {
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}

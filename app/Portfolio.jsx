@@ -555,7 +555,7 @@ function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
     return {
       id: i + 1,
       name: aliases[i],
-      alertDays: model.alerts?.[i + 1],
+      ...model.alerts?.[i + 1],
       rows: [{ balance: latest.closing, dueDay: dayNumber(latest.due) }],
     };
   });
@@ -619,7 +619,9 @@ function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
           <PaymentAlerts
             cards={alertCards}
             demo
-            save={(card, days) => update({ alerts: { ...model.alerts, [card]: days } })}
+            save={({ card, days, emailAlert, dueAlert }) =>
+              update({ alerts: { ...model.alerts, [card]: { alertDays: days, emailAlert, dueAlert } } })
+            }
           />
         )}
         {status && (

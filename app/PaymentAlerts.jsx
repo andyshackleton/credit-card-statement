@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BellRing, CalendarPlus, ChevronRight, X, Check } from 'lucide-react';
+import { Bell, BellRing, Mail, CalendarPlus, ChevronRight, X, Check } from 'lucide-react';
 import { Button } from './arc/button/button';
 import { calendarReminder, dayLabel, paymentAlerts, todayUK } from './reminders.mjs';
 
@@ -11,6 +11,8 @@ function AlertSettings({ alerts, save, close, demo }) {
   const [id, select] = useState(alerts[0].id);
   const current = alerts.find((a) => a.id === id) ?? alerts[0];
   const [days, setDays] = useState(current.days);
+  const [emailAlert, setEmail] = useState(current.emailAlert);
+  const [dueAlert, setDue] = useState(current.dueAlert);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const [saved, notify] = useState(false);
@@ -20,14 +22,18 @@ function AlertSettings({ alerts, save, close, demo }) {
     node.showModal();
     return () => node.close();
   }, []);
-  const change = (days) => {
+  const change = (days, email = emailAlert, due = dueAlert) => {
+    setEmail(!!days && email);
+    setDue(!!days && email && due);
     setDays(days);
     notify(false);
     fail('');
   };
   const valid = current.due != null && current.remaining >= 0;
   const start = valid && days ? current.due - days : null;
-  const dirty = days !== current.days;
+  const dirty = days !== current.days || emailAlert !== current.emailAlert || dueAlert !== current.dueAlert;
+  const emailDate =
+    start != null && days <= current.remaining ? start : dueAlert && valid ? current.due : null;
   const calendar = !dirty && valid && calendarReminder(current, demo);
   function download() {
     const event = calendarReminder(current, demo);
@@ -47,7 +53,13 @@ function AlertSettings({ alerts, save, close, demo }) {
     wait(true);
     fail('');
     try {
-      await save(current.id, days);
+      await save({
+        card: current.id,
+        days,
+        emailAlert,
+        dueAlert,
+        emailConsent: emailAlert && (!current.emailAlert || (dueAlert && !current.dueAlert)),
+      });
       notify(true);
     } catch (e) {
       fail(e.message);
@@ -75,7 +87,11 @@ function AlertSettings({ alerts, save, close, demo }) {
             <X size={20} />
           </button>
         </div>
-        <p>Choose when to show a reminder in My Progress for each card.</p>
+        <p>
+          {demo
+            ? 'Try these settings with fictional cards. No emails are sent.'
+            : 'Choose when to see a reminder in My Progress.'}
+        </p>
         <form onSubmit={submit}>
           <fieldset disabled={busy}>
             <label className="alertField">
@@ -85,7 +101,7 @@ function AlertSettings({ alerts, save, close, demo }) {
                 onChange={(e) => {
                   const a = alerts.find((a) => a.id === Number(e.target.value));
                   select(a.id);
-                  change(a.days);
+                  change(a.days, a.emailAlert, a.dueAlert);
                 }}
               >
                 {alerts.map((a) => (
@@ -107,6 +123,35 @@ function AlertSettings({ alerts, save, close, demo }) {
                 ))}
               </select>
             </label>
+            {days > 0 && (
+              <div className="emailSettings">
+                <label>
+                  <Mail size={18} aria-hidden="true" /> Email me a reminder
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={emailAlert}
+                    onChange={(e) => change(days, e.target.checked)}
+                  />
+                </label>
+                {emailAlert && (
+                  <>
+                    <small>
+                      We’ll store your verified address encrypted and use it to send reminders through Resend.
+                    </small>
+                    <label>
+                      Also email me on the due date
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={dueAlert}
+                        onChange={(e) => change(days, true, e.target.checked)}
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
             <div className="alertDates" aria-live="polite">
               <Bell size={19} aria-hidden="true" />
               <div>
@@ -126,6 +171,15 @@ function AlertSettings({ alerts, save, close, demo }) {
                       ? 'No confirmed payment date. Check the latest PDF.'
                       : 'The last due date has passed. Add the next statement.'}
                 </span>
+                {emailAlert && valid && (
+                  <span>
+                    {emailDate != null
+                      ? 'Email from 9 am UK time on ' +
+                        dayLabel(emailDate) +
+                        (dueAlert && emailDate !== current.due ? ' and the due date.' : '.')
+                      : 'The advance email date has passed. This setting applies to future statements.'}
+                  </span>
+                )}
               </div>
             </div>
             {(dirty || saved || busy) && (
@@ -162,8 +216,7 @@ function AlertSettings({ alerts, save, close, demo }) {
           </p>
         )}
         <p className="alertHelp">
-          {demo ? 'Fictional statements. Changes reset on refresh. ' : ''}Reminders use the latest statement.
-          We can’t tell if you’ve already paid.
+          {demo ? 'Changes reset on refresh. ' : ''}We can’t tell if you’ve already paid.
         </p>
       </div>
     </dialog>
@@ -217,6 +270,12 @@ export function PaymentAlerts({ cards, save, demo = false, disabled = false }) {
         <span aria-live="polite">
           <b>{title}</b>
           <small>{detail}</small>
+          {alerts.some((a) => a.emailAlert) && (
+            <small className="mailOn">
+              <Mail size={14} aria-hidden="true" /> Email on for {alerts.filter((a) => a.emailAlert).length}{' '}
+              {alerts.filter((a) => a.emailAlert).length === 1 ? 'card' : 'cards'}
+            </small>
+          )}
         </span>
         <span>
           Manage
