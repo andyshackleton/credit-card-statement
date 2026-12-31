@@ -837,6 +837,7 @@ export function FreeDashboard({
   recordUpload,
   resume,
   clearReport,
+  privacy,
   profile,
   choose,
   used = [],
@@ -952,7 +953,12 @@ export function FreeDashboard({
     ['Guides & tools', BookOpen, guides],
     ...(demo || profile.canEnable ? [[offer, WalletCards, upgrade]] : []),
     [demo ? 'Exit preview' : 'Home', Home, exit],
-    ...(!demo ? [['Sign out', LogOut, logout]] : []),
+    ...(!demo
+      ? [
+          ['Privacy', LockKeyhole, privacy],
+          ['Sign out', LogOut, logout],
+        ]
+      : []),
   ];
   return (
     <>
@@ -1219,6 +1225,11 @@ export function FreeDashboard({
           {(demo || profile.canEnable) && (
             <button className="link" onClick={upgrade}>
               Track multiple cards with Plus <ArrowRight size={16} />
+            </button>
+          )}
+          {privacy && (
+            <button className="link" onClick={privacy}>
+              Privacy
             </button>
           )}
           <button className="link" disabled={!!busy} onClick={demo ? exit : logout}>

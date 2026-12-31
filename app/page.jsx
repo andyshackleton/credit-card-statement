@@ -1,4 +1,5 @@
 'use client';
+import { PrivacyDetails } from './PrivacyDetails';
 import { MobileNav } from './MobileNav';
 import './arc/foundation.css';
 import { useState, useRef, useEffect } from 'react';
@@ -7,7 +8,6 @@ import { Accordion } from './arc/accordion/accordion';
 import {
   FileText,
   LockKeyhole,
-  ShieldCheck,
   X,
   FileSearch,
   HelpCircle,
@@ -98,7 +98,8 @@ export default function App() {
   const [profile, setProfile] = useState(null),
     [activeCard, setCard] = useState(null),
     [cloudError, setCloudError] = useState('');
-  const visitEmail = useRef(''),
+  const visitEnds = useRef(0),
+    visitEmail = useRef(''),
     pending = useRef(null),
     intent = useRef(null),
     authEpoch = useRef(0);
@@ -143,7 +144,10 @@ export default function App() {
   }
   function resetSession() {
     authEpoch.current++;
+    visitEnds.current = 0;
     visitEmail.current = '';
+    setBusy('');
+    setReportPlus(false);
     setProfile(null);
     setCard(null);
     clearFreeReport();
@@ -153,7 +157,7 @@ export default function App() {
     if (!profile?.guard) return;
     let mounted = true;
     async function refresh(event) {
-      if (event?.persisted) {
+      if (event?.persisted || Date.now() >= visitEnds.current) {
         resetSession();
         return;
       }
@@ -166,7 +170,9 @@ export default function App() {
         else setProfile(current);
       } catch {}
     }
-    const timeout = !profile.plus ? window.setTimeout(resetSession, 12 * 60 * 60 * 1000) : null;
+    // The server preserves the original expiry when Free upgrades to Plus.
+    // Also check the deadline on return from a suspended mobile tab.
+    const timeout = window.setTimeout(resetSession, Math.max(0, visitEnds.current - Date.now()));
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', refresh);
     return () => {
@@ -276,7 +282,8 @@ export default function App() {
     intent.current = id;
     choose('overview');
   }
-  function verified(user, email) {
+  function verified(user, email, started) {
+    visitEnds.current = started + 12 * 60 * 60 * 1000;
     setMemberView('progress');
     clearFreeReport();
     if (data && data !== example) {
@@ -303,7 +310,7 @@ export default function App() {
       setProfile(updated);
       return updated;
     } catch (e) {
-      if (e.status === 401) {
+      if (e.status === 401 && epoch === authEpoch.current) {
         resetSession();
         setModal('verify');
       }
@@ -311,14 +318,17 @@ export default function App() {
     }
   }
   async function logout() {
+    // Forget the visit before contacting the server, even when offline.
+    const guard = profile.guard;
+    resetSession();
+    const epoch = authEpoch.current;
     setBusy('Signing out…');
     try {
-      await request('logout', { guard: profile.guard });
-      resetSession();
-    } catch (e) {
-      setCloudError(e.message);
+      await request('logout', { guard });
+    } catch {
+      if (epoch === authEpoch.current) setModal('logoutUnconfirmed');
     } finally {
-      setBusy('');
+      if (epoch === authEpoch.current) setBusy('');
     }
   }
   async function remove(id) {
@@ -376,16 +386,15 @@ export default function App() {
       setModal('verify');
       return;
     }
+    const epoch = authEpoch.current;
     setBusy('Checking your account…');
     setModal('reader');
     try {
       const user = await request('status', { guard: profile.guard });
+      if (epoch !== authEpoch.current) return;
       if (!user.signedIn || user.guard !== profile.guard) {
-        setProfile(null);
-        setPage('home');
-        setData(null);
-        intent.current = null;
-        setBusy('');
+        resetSession();
+        pending.current = f;
         setModal('verify');
         return;
       }
@@ -393,6 +402,7 @@ export default function App() {
       setBusy('');
       return continueWithFile(user);
     } catch (e) {
+      if (epoch !== authEpoch.current) return;
       setError(e.message);
       pending.current = null;
       setBusy('');
@@ -406,6 +416,7 @@ export default function App() {
     readSelected(user, user.plus ? intent.current || 1 : null);
   }
   async function readSelected(user, id) {
+    const epoch = authEpoch.current;
     const f = pending.current;
     pending.current = null;
     intent.current = null;
@@ -414,7 +425,10 @@ export default function App() {
     setBusy('Opening PDF…');
     setError('');
     try {
-      const d = await readPDF(f, setBusy);
+      const d = await readPDF(f, (message) => {
+        if (epoch === authEpoch.current) setBusy(message);
+      });
+      if (epoch !== authEpoch.current) return;
       let savedCard = null;
       try {
         if (user.plus) {
@@ -431,10 +445,12 @@ export default function App() {
           await commit(user, 'check', { fingerprint: d.comparison.textHash });
         }
       } catch (e) {
+        if (epoch !== authEpoch.current) return;
         setError(e.message);
         if (e.status !== 401) setModal('accountError');
         return;
       }
+      if (epoch !== authEpoch.current) return;
       if (!user.plus) setFreeReport({ guard: user.guard, data: d });
       setCard(savedCard);
       setReportPlus(user.plus);
@@ -447,19 +463,21 @@ export default function App() {
             : 'overview',
       );
     } catch (e) {
+      if (epoch !== authEpoch.current) return;
       setError(
         /^(Choose|This file|No statement|We couldn)/.test(e.message)
           ? e.message
           : 'Unable to open this PDF. Try a text-based statement.',
       );
     } finally {
-      setBusy('');
+      if (epoch === authEpoch.current) setBusy('');
     }
   }
   const how = () => {
       if (!modal) destination.current = home ? 'overview' : page;
       setModal('how');
     },
+    privacy = () => setModal('privacy'),
     guides = () => setModal('guides'),
     help = () => go('home', 'faq'),
     navigate = (tab) => {
@@ -536,6 +554,7 @@ export default function App() {
         <div className="accountPreview">
           <FreeDashboard
             profile={profile}
+            privacy={privacy}
             choose={() => addToCard(null)}
             resume={canResume ? resumeFree : null}
             clearReport={clearFreeReport}
@@ -551,6 +570,7 @@ export default function App() {
         <div className="accountPreview">
           <Member
             initialView={memberView}
+            privacy={privacy}
             {...{ profile, logout, remove, busy }}
             save={(action, values) => commit(profile, action, values)}
             choose={addToCard}
@@ -784,7 +804,15 @@ export default function App() {
       )}
       <dialog
         ref={dialog}
-        className={modal === 'how' ? 'howDialog' : modal === 'guides' ? 'guideDialog' : undefined}
+        className={
+          modal === 'how'
+            ? 'howDialog'
+            : modal === 'guides'
+              ? 'guideDialog'
+              : modal === 'privacy'
+                ? 'privacyDialog'
+                : undefined
+        }
         aria-labelledby="title"
         onCancel={(e) => {
           e.preventDefault();
@@ -893,25 +921,16 @@ export default function App() {
                 {home && sampleBtn}
               </div>
             </>
-          ) : modal === 'privacy' ? (
+          ) : modal === 'logoutUnconfirmed' ? (
             <>
-              <div className="eyebrow">
-                <ShieldCheck />
-                Privacy
-              </div>
-              <h2 id="title">Your PDF stays on your device.</h2>
-              <p>{faq[3].content}</p>
-              <p>
-                We use Resend for sign-in and a keyed identifier in our database. If you switch on Plus email
-                reminders, we also store your verified address encrypted. We decrypt it to send reminders
-                through Resend. Turning off the last email reminder removes the saved address and cancels
-                pending emails. Each visit starts signed out. A temporary cookie and this tab keep your
-                session active for up to 12 hours. Reopening your last Free report here needs no code. Clear
-                it from My account, sign out or refresh this tab to remove it. You can remove saved cards in
-                My account.
+              <h2 id="title">This tab is signed out</h2>
+              <p role="alert">
+                Your information has been cleared from this tab. We couldn’t confirm sign-out with the server.
+                If you’re using a shared device, close the browser.
               </p>
-              {primary}
             </>
+          ) : modal === 'privacy' ? (
+            <PrivacyDetails />
           ) : null}
         </div>
       </dialog>

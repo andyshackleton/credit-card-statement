@@ -563,3 +563,34 @@
 .memberSpace .portfolioPlot button span {
   white-space: nowrap;
 }
+
+.privacyDetails details {
+  border-top: 1px solid var(--border);
+}
+.privacyDetails summary {
+  cursor: pointer;
+  min-height: 46px;
+  padding: 14px 0;
+  color: var(--foreground);
+  font-weight: 550;
+}
+.privacyDetails details[open] summary,
+.privacyDetails summary::marker {
+  color: var(--accent);
+}
+.privacyDetails p {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.privacyDialog {
+  scrollbar-width: thin;
+  scrollbar-color: #d6c6e4 transparent;
+}
+.privacyDialog .modal .close {
+  position: sticky;
+  top: 8px;
+  float: right;
+  margin: -14px -10px 0 0;
+  background: white;
+}

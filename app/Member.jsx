@@ -62,13 +62,14 @@ export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
   async function complete(value, channel) {
     if (verifying.current) return;
     verifying.current = true;
+    const started = Date.now();
     setBusy('Checking…');
     fail('');
     try {
       const current = await request('verify', { email, code: value, upload: hasFile });
       channel?.postMessage('confirmed');
       setBusy('');
-      done(current, email);
+      done(current, email, started);
     } catch (e) {
       channel?.postMessage('invalid');
       fail(e.message);

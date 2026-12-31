@@ -454,6 +454,7 @@ export function Member({
   error,
   back,
   initialView,
+  privacy,
   demo = false,
 }) {
   const { cards, displayName } = profile;
@@ -574,6 +575,7 @@ export function Member({
               : 'Encrypted history · PDFs stay on your device'}
           </span>
           <button onClick={account}>Manage account</button>
+          {privacy && <button onClick={privacy}>Privacy</button>}
           <button disabled={!!busy} onClick={logout}>
             {demo ? 'Exit example' : 'Sign out'}
           </button>
@@ -594,6 +596,7 @@ export function Member({
           [
             'Account',
             [
+              ...(privacy ? [['Privacy', LockKeyhole, privacy]] : []),
               ['Back to home', Home, back],
               [demo ? 'Exit example' : 'Sign out', LogOut, logout],
             ],
