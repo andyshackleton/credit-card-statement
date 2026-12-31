@@ -1,3 +1,4 @@
+import { nextCard } from './Member';
 import { useRef, useState } from 'react';
 import { comparisonCard, compareRepayments } from '../public/card-comparison.mjs';
 import { example, secondExample } from './sample.mjs';
@@ -48,12 +49,14 @@ function Strategy({ name, outcome }) {
     </section>
   );
 }
-export function Multi({ data, choose, single }) {
+export function Multi({ data, choose, single, saveCard, available, primaryCard }) {
   const sample = data === example;
   const [reports, setReports] = useState(() => (sample ? [example, secondExample] : [data]));
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(''),
     [customBudget, setBudget] = useState(sample ? '375' : '');
+  const [target, pick] = useState('');
+  const [included, setIncluded] = useState([primaryCard]);
   const budget = customBudget;
   const input = useRef(null);
   const cards = reports.map((report, i) => check(report, i, sample));
@@ -72,6 +75,15 @@ export function Multi({ data, choose, single }) {
     setError('');
     try {
       const d = await readPDF(file, setBusy, reports);
+      if (!target) throw Error('Choose a card for these figures.');
+      try {
+        await saveCard(d, Number(target));
+      } catch (e) {
+        setError(e.message);
+        return;
+      }
+      setIncluded([...included, Number(target)]);
+      pick('');
       setReports([...reports, d]);
     } catch (e) {
       setError(
@@ -110,6 +122,7 @@ export function Multi({ data, choose, single }) {
                   <button
                     disabled={!!busy}
                     onClick={() => {
+                      setIncluded(included.filter((_, j) => i !== j));
                       setReports(reports.filter((_, j) => i !== j));
                       setError('');
                     }}
@@ -123,6 +136,20 @@ export function Multi({ data, choose, single }) {
           </div>
           {!sample && !cards[0].reason && (
             <>
+              <label className="memberSelect">
+                Save figures to
+                <select value={target} disabled={!!busy} onChange={(e) => pick(e.target.value)}>
+                  <option value="">Choose a card</option>
+                  {available
+                    .filter((c) => !included.includes(c.id))
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Card {c.id}
+                      </option>
+                    ))}
+                  {nextCard(available) && <option value={nextCard(available)}>New card</option>}
+                </select>
+              </label>
               <input
                 hidden
                 ref={input}
@@ -137,7 +164,7 @@ export function Multi({ data, choose, single }) {
               <Button
                 variant="secondary"
                 className="alt compact"
-                disabled={!!busy}
+                disabled={!!busy || !target}
                 onClick={() => {
                   input.current.value = '';
                   input.current.click();
@@ -147,7 +174,8 @@ export function Multi({ data, choose, single }) {
                 Add another statement
               </Button>
               <p className="hint" role="status">
-                {busy || 'Choose one recent statement per card. Each needs a single fixed rate.'}
+                {busy ||
+                  'Each card needs a recent statement with one fixed rate. Removing a card here only changes this comparison.'}
               </p>
               {error && (
                 <p className="error" role="alert">

@@ -1,0 +1,44 @@
+import { combine } from './history.mjs';
+
+export function cleanRows(input) {
+  if (!Array.isArray(input) || input.length === 0 || input.length > 600)
+    throw Error('Choose between one and 600 statement months.');
+  return combine([], input);
+}
+export function cardNumber(value) {
+  if (!Number.isInteger(value) || value < 1 || value > 20) throw Error('Choose a card from 1 to 20.');
+  return value;
+}
+export function historyChange(cards, op) {
+  const id = cardNumber(op.card);
+  const current = cards.find((c) => c.id === id);
+  if (op.action === 'remove') {
+    if (!current) throw Error('This card has already been removed.');
+    return cards.filter((c) => c.id !== id);
+  }
+  let rows,
+    payment = current?.payment ?? null;
+  if (op.action === 'add') {
+    rows = combine(current?.rows ?? [], cleanRows([op.row]), true);
+  } else if (op.action === 'edit' && current) {
+    rows = cleanRows(op.rows);
+    payment = op.payment;
+    if (payment !== null && (!Number.isSafeInteger(payment) || payment <= 0 || payment > 1e12))
+      throw Error('Check your monthly amount.');
+  } else throw Error('Choose an existing card.');
+  if (rows.length > 600) throw Error('This card has reached the preview limit.');
+  // No PDF content, account numbers, user-entered strings or parser metadata.
+  return [...cards.filter((c) => c.id !== id), { id, rows, payment }].sort((a, b) => a.id - b.id);
+}
+export function totals(cards) {
+  if (!cards.length) return [];
+  return cards[0].rows.flatMap((row) => {
+    const entries = cards.map((c) => c.rows.find((r) => r.month === row.month));
+    if (entries.some((r) => !r)) return [];
+    const sum = { month: row.month };
+    for (const k of ['balance', 'previousBalance', 'spending', 'fees', 'interest', 'paymentsReceived']) {
+      sum[k] = entries.some((r) => r[k] == null) ? null : entries.reduce((v, r) => v + r[k], 0);
+    }
+    return [sum];
+  });
+}

@@ -196,18 +196,50 @@ export default function Report({
   choose,
   guides,
   initialPlus,
+  profile,
+  cardId,
+  sync,
+  account,
+  upgrade,
   explorePlus,
 }) {
   const [data, setData] = useState(initialData);
-  const [rows, setRows] = useState(() => [summarise(initialData)].filter(Boolean));
+  const stored = profile?.cards?.find((c) => c.id === cardId);
+  const rows = stored?.rows ?? [];
+  const saved = stored?.payment ?? null;
+  const [syncError, fail] = useState(''),
+    [saving, setSaving] = useState(false);
+  async function persist(next, payment = saved) {
+    if (!stored || saving) throw Error('Please wait and try again.');
+    setSaving(true);
+    fail('');
+    try {
+      await sync('edit', { card: cardId, rows: next, payment });
+      if (payment !== saved) setRevision((n) => n + 1);
+    } catch (e) {
+      fail(e.message);
+      throw e;
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function addCard(report, id) {
+    const row = summarise(report);
+    if (!row || !id) throw Error('Choose a statement with a clear date, balance and an available card.');
+    await sync('add', { row, card: id });
+  }
   const [plus, setPlus] = useState(initialPlus);
-  const [saved, setSaved] = useState(null);
+
   const [revision, setRevision] = useState(0);
   function replace(report) {
     setSingle(null);
     setData(report);
   }
   function compareCards() {
+    if (data !== example && !profile?.plus) {
+      upgrade();
+      return;
+    }
     setPlus(true);
     navigate('cards');
   }
@@ -278,19 +310,32 @@ export default function Report({
             </button>
           ))}
         </nav>
+        {!sample && (
+          <div className="cloudInfo">
+            <span role="status">
+              {syncError ||
+                (saving
+                  ? 'Saving changes…'
+                  : profile?.plus
+                    ? stored
+                      ? 'Card ' + cardId + ' · Monthly figures saved automatically'
+                      : 'No history saved. Check the date and balance in your PDF.'
+                    : profile?.left + ' of 3 checks left this month')}
+            </span>
+            <button className="link" onClick={account}>
+              My account
+            </button>
+          </div>
+        )}
         {!multi && (!plus || sample) && (
           <div className="plusInvite">
             <p>
               <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
               {sample
                 ? 'See the same December figures in the Plus demo.'
-                : 'Add statements and keep a password-protected history file. No charge in this preview.'}
+                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
             </p>
-            <Button
-              className="alt compact"
-              variant="secondary"
-              onClick={sample ? explorePlus : () => setPlus(true)}
-            >
+            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
               {sample ? 'See Plus sample' : 'Try Plus'}
             </Button>
           </div>
@@ -301,12 +346,9 @@ export default function Report({
               data={data}
               replace={replace}
               rows={rows}
-              update={setRows}
+              update={persist}
+              syncing={saving}
               saved={saved}
-              setSaved={(v) => {
-                setSaved(v);
-                setRevision((n) => n + 1);
-              }}
             />
           )}
         </div>
@@ -366,8 +408,7 @@ export default function Report({
                       ? 'Saved scenario · ' + gbp(saved / 100) + '/month'
                       : 'Keep a payment scenario'}
                   </strong>{' '}
-                  Save your chosen amount here, then download your history in My Progress to keep it for next
-                  month.
+                  Save your chosen amount with this card for next month.
                 </p>
                 {saved != null && (
                   <button className="link" onClick={() => setRevision((n) => n + 1)}>
@@ -377,8 +418,8 @@ export default function Report({
                 <Button
                   className="alt compact"
                   variant="secondary"
-                  disabled={!single || saved === Math.round(single.payment * 100)}
-                  onClick={() => setSaved(Math.round(single.payment * 100))}
+                  disabled={saving || !single || saved === Math.round(single.payment * 100)}
+                  onClick={() => persist(rows, Math.round(single.payment * 100)).catch(() => {})}
                 >
                   {single ? 'Save ' + gbp(single.payment) + '/month' : 'Save scenario'}
                 </Button>
@@ -386,7 +427,17 @@ export default function Report({
             )}
           </div>
           <div hidden={!multi}>
-            <Multi key={data.comparison?.textHash || 'sample'} single={single} data={data} choose={choose} />
+            {(sample || profile?.plus) && (
+              <Multi
+                saveCard={addCard}
+                available={profile?.cards ?? []}
+                primaryCard={cardId}
+                key={data.comparison?.textHash || 'sample'}
+                single={single}
+                data={data}
+                choose={choose}
+              />
+            )}
           </div>
         </div>
         <div className="reportFoot">

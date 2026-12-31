@@ -7,7 +7,7 @@ import { readPDF } from './reader';
 import { combine, summarise, monthLabel, protect, unlock, totalFor, maxFileBytes } from './history.mjs';
 
 const figure = (pence) => (pence == null ? '—' : gbp(pence / 100, true));
-function BalanceChart({ rows }) {
+export function BalanceChart({ rows }) {
   const [selected, setSelected] = useState(null);
   const [offset, setOffset] = useState(0);
   const end = Math.max(1, rows.length - offset);
@@ -85,7 +85,7 @@ function BalanceChart({ rows }) {
     </div>
   );
 }
-export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
+export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
   const [busy, setBusy] = useState(''),
     [error, setError] = useState(''),
     [note, setNote] = useState(''),
@@ -124,9 +124,9 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
           'This PDF appears to be from a different provider. Choose a statement for the same card.',
         );
       const next = combine(rows, [row]);
-      if (row.month > last.month) replace(report);
-      update(next);
-      setNote(monthLabel(row.month) + ' added. The full report shows the newest statement.');
+      await update(next);
+      if (row.month > (summarise(data)?.month ?? 0)) replace(report);
+      setNote(monthLabel(row.month) + ' saved.');
     } catch (e) {
       setError(
         /^(Choose|This |No statement|We couldn|The closing|[A-Z][a-z]{2} 20)/.test(e.message)
@@ -166,9 +166,8 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
         if (recovered.rows.at(-1).month > last.month)
           throw Error('Open your newest PDF first, then load this history.');
         const next = combine(rows, recovered.rows, true);
-        update(next);
-        if (recovered.payment != null) setSaved(recovered.payment);
-        setNote('History loaded. Save an updated copy after making changes.');
+        await update(next, recovered.payment ?? saved);
+        setNote('History loaded and saved to Plus.');
       }
       setMode('');
       setFile(null);
@@ -186,7 +185,7 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
             <ChartSpline size={20} />
             My Progress · {rows.length} {rows.length === 1 ? 'statement' : 'statements'}
           </strong>
-          <p>Add PDFs from the same card only. We can’t verify the card number.</p>
+          <p>Add PDFs from this card only. Each month is saved automatically.</p>
         </div>
         <input
           ref={input}
@@ -202,7 +201,7 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
         <Button
           className="alt compact"
           variant="secondary"
-          disabled={!!busy}
+          disabled={!!busy || syncing}
           onClick={() => input.current.click()}
         >
           <FilePlus2 size={17} />
@@ -249,10 +248,12 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
                           <button
                             className="link"
                             aria-label={'Remove ' + monthLabel(r.month)}
-                            disabled={!!busy}
+                            disabled={!!busy || syncing}
                             onClick={() => {
                               chooseMode('');
-                              update(rows.filter((item) => item.month !== r.month));
+                              update(rows.filter((item) => item.month !== r.month)).catch((e) =>
+                                setError(e.message),
+                              );
                             }}
                           >
                             Remove
@@ -268,12 +269,12 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
         </>
       )}
       <div className="historyLinks">
-        <button className="link" disabled={!!busy} onClick={() => chooseMode('save')}>
+        <button className="link" disabled={!!busy || syncing} onClick={() => chooseMode('save')}>
           <LockKeyhole size={15} />
-          Save history
+          Download backup
         </button>
-        <button className="link" disabled={!!busy} onClick={() => chooseMode('load')}>
-          Load history
+        <button className="link" disabled={!!busy || syncing} onClick={() => chooseMode('load')}>
+          Restore backup
         </button>
         {saved != null && <span>Saved scenario · {figure(saved)}/month</span>}
       </div>
@@ -311,10 +312,15 @@ export function HistoryPanel({ data, replace, rows, update, saved, setSaved }) {
             )}
           </div>
           <div className="historyLinks">
-            <Button type="submit" disabled={!!busy} className="cta compact">
+            <Button type="submit" disabled={!!busy || syncing} className="cta compact">
               {mode === 'save' ? 'Download encrypted file' : 'Open history'}
             </Button>
-            <button type="button" className="link" disabled={!!busy} onClick={() => chooseMode('')}>
+            <button
+              type="button"
+              className="link"
+              disabled={!!busy || syncing}
+              onClick={() => chooseMode('')}
+            >
               Cancel
             </button>
           </div>

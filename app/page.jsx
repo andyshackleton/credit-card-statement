@@ -28,11 +28,14 @@ import './journey.css';
 import './editions.css';
 import Portfolio from './Portfolio';
 import './portfolio.css';
+import { Member, Verify, Consent, ChooseCard, request, nextCard } from './Member';
+import { summarise } from './history.mjs';
+import './member.css';
 const faq = [
   {
     title: 'Is it free?',
     content:
-      'We’re testing three different statement checks per verified email each calendar month. Check one at a time, including different cards. Reopening a checked statement is free. The demo simulates verification and limits. The local PDF checker is still unrestricted during testing.',
+      'Verify your email to check three different statements each calendar month, one at a time. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
   },
   {
     title: 'Where do I find my statement?',
@@ -47,12 +50,12 @@ const faq = [
   {
     title: 'Does my statement leave my device?',
     content:
-      'We read PDFs in this browser. Closing the report or refreshing clears the session. Files you choose to download stay wherever you save them. Free report exports are unencrypted. Plus history files use a password you choose.',
+      'Your PDF is read in this browser. Free sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends the month, balances, payments, spending, interest, fees and any saved payment scenario to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
   },
   {
     title: 'How do I return next month?',
     content:
-      'The Plus demo shows how you could return to your three cards and add a new month. It uses fictional data and resets on refresh. For your own PDFs, only the local checker is available. You can still export an encrypted history file and load it alongside your latest PDF.',
+      'Sign in with the same email address. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -87,6 +90,51 @@ export default function App() {
     [busy, setBusy] = useState(''),
     [drag, setDrag] = useState(false);
   const [entry, setEntry] = useState('');
+  const [profile, setProfile] = useState(null),
+    [activeCard, setCard] = useState(null),
+    [cloudError, setCloudError] = useState('');
+  const pending = useRef(null),
+    intent = useRef(null),
+    authEpoch = useRef(0);
+  function closeModal() {
+    pending.current = null;
+    intent.current = null;
+    setModal('');
+    setError('');
+  }
+  function resetSession() {
+    authEpoch.current++;
+    setProfile(null);
+    setCard(null);
+    setCloudError('');
+    go('home');
+  }
+  useEffect(() => {
+    let mounted = true;
+    async function refresh() {
+      const epoch = authEpoch.current;
+      try {
+        const current = await request('status');
+        if (!mounted || epoch !== authEpoch.current) return;
+        if (profile?.signedIn && profile.guard !== current.guard) {
+          resetSession();
+          return;
+        }
+        if (!profile && current.signedIn) setProfile(current);
+      } catch {}
+    }
+    if (!profile) refresh();
+    function visible() {
+      if (document.visibilityState === 'visible') refresh();
+    }
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [profile?.guard]);
   function walkthrough(which) {
     window.location.hash = which;
   }
@@ -136,9 +184,9 @@ export default function App() {
     };
   }, [home]);
   function go(next, id) {
-    setModal('');
+    closeModal();
     setPage(next);
-    if (next === 'home' || next === 'account') setData(null);
+    if (next === 'home' || next === 'account' || next === 'member') setData(null);
     requestAnimationFrame(() => {
       const dest = id && document.getElementById(id);
       if (dest) {
@@ -169,16 +217,177 @@ export default function App() {
       file.current.click();
     }
   }
+  function openAccount() {
+    if (busy) return;
+    pending.current = null;
+    intent.current = null;
+    setError('');
+    setCloudError('');
+    if (!profile) {
+      setModal('verify');
+      return;
+    }
+    go('member');
+  }
+  function addToCard(id) {
+    intent.current = id;
+    choose('overview');
+  }
+  function verified(user) {
+    authEpoch.current++;
+    setProfile(user);
+    if (pending.current) continueWithFile(user);
+    else go('member');
+  }
+  async function commit(user, action, values = {}) {
+    const epoch = authEpoch.current;
+    if (!user) throw Error('Please sign in again.');
+    try {
+      const updated = await request(action, { guard: user.guard, version: user.version, ...values });
+      if (epoch !== authEpoch.current) throw Error('Your sign-in changed. Please refresh.');
+      setProfile(updated);
+      return updated;
+    } catch (e) {
+      if (e.status === 401) {
+        resetSession();
+        setModal('verify');
+      }
+      throw e;
+    }
+  }
+  async function logout() {
+    setBusy('Signing out…');
+    try {
+      await request('logout');
+      resetSession();
+    } catch (e) {
+      setCloudError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+  async function remove(id) {
+    setBusy('Removing…');
+    setCloudError('');
+    try {
+      await commit(profile, 'remove', { card: id });
+      return true;
+    } catch (e) {
+      setCloudError(e.message);
+      return false;
+    } finally {
+      setBusy('');
+    }
+  }
+  function invite() {
+    setError('');
+    setModal('consent');
+  }
+  async function enable() {
+    setBusy('Enabling Plus…');
+    setError('');
+    try {
+      const current = await commit(profile, 'enable', { consent: true });
+      if (data && data !== example) {
+        const row = summarise(data);
+        let id = null;
+        if (row) {
+          id = nextCard(current.cards);
+          await commit(current, 'add', { row, card: id });
+        }
+        setCard(id);
+        setReportPlus(true);
+      }
+      closeModal();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
   async function parse(f) {
     if (!f || busy) return;
+    if (f.size > 15 * 1024 * 1024 || !(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) {
+      setError('Choose a PDF of 15 MB or less.');
+      setModal('reader');
+      return;
+    }
+    pending.current = f;
+    if (page !== 'member') intent.current = null;
+    setError('');
+    if (!profile) {
+      setModal('verify');
+      return;
+    }
+    setBusy('Checking your account…');
+    setModal('reader');
+    try {
+      const user = await request('status');
+      if (!user.signedIn || user.guard !== profile.guard) {
+        setProfile(null);
+        setPage('home');
+        setData(null);
+        intent.current = null;
+        setBusy('');
+        setModal('verify');
+        return;
+      }
+      setProfile(user);
+      setBusy('');
+      return continueWithFile(user);
+    } catch (e) {
+      setError(e.message);
+      pending.current = null;
+      setBusy('');
+    }
+  }
+  function continueWithFile(user) {
+    if (user.plus && user.cards.length && !intent.current) {
+      setModal('pickCard');
+      return;
+    }
+    readSelected(user, user.plus ? intent.current || 1 : null);
+  }
+  async function readSelected(user, id) {
+    const f = pending.current;
+    pending.current = null;
+    intent.current = null;
+    if (!f) return;
     setModal('reader');
     setBusy('Opening PDF…');
     setError('');
     try {
       const d = await readPDF(f, setBusy);
-      setReportPlus(['plus', 'cards'].includes(destination.current));
+      let savedCard = null;
+      try {
+        if (user.plus) {
+          const row = summarise(d);
+          if (row) {
+            setBusy('Saving monthly figures…');
+            await commit(user, 'add', { card: id, row });
+            savedCard = id;
+          } else {
+            await commit(user, 'resume');
+          }
+        } else {
+          setBusy('Checking your Free allowance…');
+          await commit(user, 'check', { fingerprint: d.comparison.textHash });
+        }
+      } catch (e) {
+        setError(e.message);
+        if (e.status !== 401) setModal('accountError');
+        return;
+      }
+      setCard(savedCard);
+      setReportPlus(user.plus);
       setData(d);
-      go(destination.current === 'plus' ? 'overview' : destination.current);
+      go(
+        destination.current === 'repayments'
+          ? 'repayments'
+          : user.plus && destination.current === 'cards'
+            ? 'cards'
+            : 'overview',
+      );
     } catch (e) {
       setError(
         /^(Choose|This file|No statement|We couldn)/.test(e.message)
@@ -230,13 +439,13 @@ export default function App() {
   const primary = (
     <Button className="cta" size="lg" onClick={choose}>
       <FolderOpen size={19} />
-      Check my PDF
+      Choose my PDF
     </Button>
   );
   const sampleBtn = (
-    <Button size="lg" variant="secondary" className="alt" onClick={() => walkthrough('start')}>
+    <Button size="lg" variant="secondary" className="alt" onClick={() => walkthrough('plus')}>
       <ChartSpline size={18} />
-      Try Free demo
+      See an example
     </Button>
   );
   return (
@@ -257,6 +466,22 @@ export default function App() {
       />
       {page === 'account' ? (
         <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
+      ) : page === 'member' && profile ? (
+        <div className="accountPreview">
+          <header className="wrap appHead">
+            <Logo onClick={() => go('home')} />
+            <button className="link" onClick={() => go('home')}>
+              Back to home
+            </button>
+          </header>
+          <Member
+            {...{ profile, logout, remove, busy }}
+            upgrade={invite}
+            choose={addToCard}
+            error={cloudError}
+            back={() => go('home')}
+          />
+        </div>
       ) : (
         <>
           <header className="wrap top">
@@ -271,11 +496,11 @@ export default function App() {
                     </button>
                   ))}
                 </nav>
-                <Button className="cta compact desktop" onClick={() => walkthrough('plus')}>
-                  View Plus demo
+                <Button className="cta compact desktop" onClick={openAccount}>
+                  {profile ? 'My account' : 'Sign in'}
                 </Button>
-                <button className="mobileHow" onClick={() => walkthrough('plus')}>
-                  Plus demo
+                <button className="mobileHow" onClick={openAccount}>
+                  {profile ? 'My account' : 'Sign in'}
                 </button>
               </>
             ) : (
@@ -325,6 +550,13 @@ export default function App() {
                       {primary}
                       {sampleBtn}
                     </div>
+                    <p className="verifyHint">
+                      {profile
+                        ? profile.plus
+                          ? 'Plus automatically saves monthly figures.'
+                          : profile.left + ' of 3 Free checks left this month.'
+                        : 'Choose a PDF, then verify your email for three free checks a month.'}
+                    </p>
                     <div className="trust">
                       <button className="privacy" onClick={() => setModal('privacy')}>
                         <LockKeyhole size={16} />
@@ -447,9 +679,14 @@ export default function App() {
             </>
           ) : (
             <Report
+              profile={data === example ? null : profile}
+              cardId={activeCard}
+              sync={(action, values) => commit(profile, action, values)}
+              account={openAccount}
+              upgrade={invite}
               initialPlus={reportPlus}
               explorePlus={() => switchTier(true, 'progress')}
-              key={data.comparison?.textHash ?? 'example'}
+              key={(data.comparison?.textHash ?? 'example') + reportPlus + (activeCard ?? '')}
               data={data}
               page={page}
               navigate={go}
@@ -465,10 +702,10 @@ export default function App() {
         aria-labelledby="title"
         onCancel={(e) => {
           e.preventDefault();
-          if (!busy) setModal('');
+          if (!busy) closeModal();
         }}
         onClick={(e) => {
-          if (e.target === dialog.current && !busy) setModal('');
+          if (e.target === dialog.current && !busy) closeModal();
         }}
       >
         <div className="modal">
@@ -478,19 +715,41 @@ export default function App() {
             aria-label="Close"
             disabled={!!busy}
             iconOnly
-            onClick={() => setModal('')}
+            onClick={closeModal}
           >
             <X size={20} />
           </Button>
-          {modal === 'guides' ? (
+          {modal === 'verify' ? (
+            <Verify hasFile={!!pending.current} done={verified} busy={busy} setBusy={setBusy} />
+          ) : modal === 'consent' ? (
+            <Consent withReport={!!data && data !== example} {...{ busy, enable, error }} />
+          ) : modal === 'pickCard' ? (
+            <ChooseCard cards={profile.cards} select={(id) => readSelected(profile, id)} />
+          ) : modal === 'accountError' ? (
+            <>
+              <h2 id="title">Check paused</h2>
+              <p role="alert">{error}</p>
+              <button className="link" onClick={openAccount}>
+                My account
+              </button>{' '}
+              <div className="actions">
+                <button className="link" onClick={guides}>
+                  Free guides &amp; tools
+                </button>
+                <button className="link" onClick={closeModal}>
+                  Close
+                </button>
+              </div>
+            </>
+          ) : modal === 'guides' ? (
             <Guides />
           ) : modal === 'reader' ? (
             <>
               <div className="eyebrow">
                 <LockKeyhole />
-                On this device only
+                Your PDF stays on this device
               </div>
-              <h2 id="title">{busy ? 'Reading your statement' : 'Try a different PDF'}</h2>
+              <h2 id="title">{busy ? 'Checking your statement' : 'Try a different PDF'}</h2>
               {busy ? (
                 <p role="status">{busy}</p>
               ) : (
@@ -520,7 +779,7 @@ export default function App() {
                   [
                     FileCheck2,
                     'My Progress',
-                    'Choose one unlocked, text-based PDF (up to 15 MB and 30 pages). We’ll show your balance, charges and payment date with page references.',
+                    'Choose a text-based PDF and enter the code we email you. We’ll show your balance, charges and payment date. Your PDF stays here.',
                   ],
                   [
                     ChartSpline,
@@ -551,8 +810,8 @@ export default function App() {
               <h2 id="title">Your PDF stays on your device.</h2>
               <p>{faq[3].content}</p>
               <p>
-                The report shows figures, dates and page numbers. It leaves out names, card numbers and
-                individual transaction descriptions.
+                We send your email address to Resend for sign-in and use a keyed identifier in our database.
+                Sign out on shared devices. You can remove saved cards in My account.
               </p>
               {primary}
             </>
