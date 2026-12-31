@@ -34,7 +34,8 @@ export function nextCard(cards) {
   return null;
 }
 
-export function Verify({ hasFile, done, busy, setBusy }) {
+export function Verify({ stepUp, hasFile, done, busy, setBusy }) {
+  const [remember, rememberMe] = useState(false);
   const [email, setEmail] = useState(''),
     [sent, setSent] = useState(false),
     [pin, setPin] = useState(''),
@@ -49,7 +50,13 @@ export function Verify({ hasFile, done, busy, setBusy }) {
         await request('start', { email });
         setSent(true);
       } else {
-        const profile = await request('verify', { email, code: pin });
+        const profile = await request('verify', {
+          email,
+          code: pin,
+          remember,
+          stepUp: !!stepUp,
+          guard: stepUp?.guard,
+        });
         setBusy('');
         done(profile);
         return;
@@ -66,7 +73,13 @@ export function Verify({ hasFile, done, busy, setBusy }) {
         Free &amp; Plus
       </div>
       <h2 id="title">
-        {sent ? 'Check your email' : hasFile ? 'Verify to see your report' : 'Sign in with email'}
+        {sent
+          ? 'Check your email'
+          : stepUp
+            ? 'Sign in again for Plus'
+            : hasFile
+              ? 'Verify to see your report'
+              : 'Sign in with email'}
       </h2>
       {hasFile && (
         <div className="readyFile">
@@ -77,7 +90,9 @@ export function Verify({ hasFile, done, busy, setBusy }) {
       <p>
         {sent
           ? 'Enter the 8-digit code sent to ' + email + '. It expires in 10 minutes.'
-          : 'We’ll email you a one-time code. Enter it here to continue. No password or payment needed.'}
+          : stepUp
+            ? 'Use your Free account email. We’ll ask for a fresh code before you can save financial history.'
+            : 'We’ll email you a one-time code. Enter it here to continue. No password or payment needed.'}
       </p>
       {previewSender && (
         <p className="smallPrint senderNote">
@@ -108,6 +123,17 @@ export function Verify({ hasFile, done, busy, setBusy }) {
           onChange={(e) => setEmail(e.target.value)}
           autoFocus
         />
+      )}
+      {sent && !stepUp && (
+        <label className="rememberFree">
+          <input type="checkbox" checked={remember} onChange={(e) => rememberMe(e.target.checked)} />
+          <span>
+            Remember me for 90 days
+            <small>
+              Free only. Anyone using this browser could use your checks. Sign out to forget this device.
+            </small>
+          </span>
+        </label>
       )}
       {error && (
         <p className="error" role="alert">
@@ -205,7 +231,7 @@ export function ChooseCard({ cards, select }) {
   );
 }
 
-export function Member({ profile, choose, upgrade, logout, remove, busy, error, back }) {
+export function Member({ profile, choose, logout, remove, busy, error, back }) {
   const [selected, pick] = useState(0),
     [deleting, confirm] = useState(false);
   const cards = profile.cards || [];
@@ -217,16 +243,12 @@ export function Member({ profile, choose, upgrade, logout, remove, busy, error, 
     <main id="main" className="wrap workspace memberSpace" tabIndex={-1}>
       <div className="eyebrow">
         <Check size={17} />
-        Verified · {profile.plus ? 'Plus preview' : 'Free'}
+        Verified · Plus preview
       </div>
       <div className="welcome">
         <div>
-          <h1>{profile.plus ? 'My Progress' : 'My account'}</h1>
-          <p>
-            {profile.plus
-              ? 'Your monthly figures are saved automatically.'
-              : 'You have ' + profile.left + ' of 3 checks left this month. Reopen the same PDF for free.'}
-          </p>
+          <h1>My Progress</h1>
+          <p>Your monthly figures are saved automatically.</p>
         </div>
         <Button className="cta compact" disabled={!!busy} onClick={() => choose(card?.id)}>
           <Plus size={17} />
@@ -238,7 +260,7 @@ export function Member({ profile, choose, upgrade, logout, remove, busy, error, 
           {error}
         </p>
       )}
-      {profile.plus && cards.length > 0 ? (
+      {cards.length > 0 ? (
         <div className="accountGrid">
           <section className="pane">
             <h2>{card ? 'Card ' + card.id : 'All cards'}</h2>
@@ -337,17 +359,8 @@ export function Member({ profile, choose, upgrade, logout, remove, busy, error, 
         </div>
       ) : (
         <section className="pane">
-          <h2>{profile.plus ? 'Add your first card' : 'Check one statement at a time'}</h2>
-          <p>
-            {profile.plus
-              ? 'Choose a statement to start your history. We’ll save just the monthly figures.'
-              : 'Your reports stay on this device and clear when closed. You can use your checks on different cards.'}
-          </p>
-          {!profile.plus && profile.canEnable && (
-            <button className="link" onClick={upgrade}>
-              Try Plus free and keep monthly history <ArrowRight size={16} />
-            </button>
-          )}
+          <h2>Add your first card</h2>
+          <p>Choose a statement to start your history. We’ll save just the monthly figures.</p>
         </section>
       )}
       <div className="demoFoot">

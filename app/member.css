@@ -128,3 +128,329 @@
   margin: 0 0 16px;
   overflow-wrap: anywhere;
 }
+.rememberFree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 0.92rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.rememberFree input[type='checkbox'] {
+  flex: none;
+  appearance: auto;
+  accent-color: var(--accent);
+  height: 17px;
+  width: 17px;
+  min-height: 0;
+  margin: 3px 0;
+}
+.rememberFree small,
+.freeNext small {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: 400;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+.freeDashboard .welcome {
+  margin-bottom: 20px;
+}
+.freeMeter,
+.checkMeter,
+.freeCaption,
+.freeCaption > span,
+.freeNext,
+.freeFoot,
+.freeFoot span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.freeMeter {
+  background: #f0e9f6;
+  padding: 13px 18px;
+  border-radius: 16px;
+  font-size: 0.91rem;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.freeMeter strong {
+  color: #45255d;
+  font-weight: 570;
+}
+.freeMeter > span:last-child {
+  margin-left: auto;
+}
+.checkMeter {
+  gap: 4px;
+}
+.checkMeter i {
+  width: 21px;
+  height: 7px;
+  border-radius: 10px;
+  background: #d8cce3;
+}
+.checkMeter i.available {
+  background: var(--accent);
+}
+.freeCaption {
+  justify-content: space-between;
+  margin: 25px 2px 14px;
+  font-weight: 550;
+  line-height: 1.25;
+}
+.freeCaption > span:last-child,
+.freeCaption button.link {
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 450;
+}
+.freeCaption .miniCard {
+  width: 39px;
+  height: 26px;
+  flex: none;
+}
+.flowPane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.flowPane .chartAmount {
+  margin: 0;
+}
+.flowPane .chartAmount > div {
+  flex-wrap: wrap;
+  gap: 16px;
+  color: var(--foreground);
+}
+.freeBars {
+  display: grid;
+  gap: 16px;
+  margin: 22px 0;
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+.freeBars .spread {
+  margin-bottom: 8px;
+}
+.freeBars b {
+  font-weight: 570;
+}
+.barTrack {
+  background: #f5f1f8;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.barTrack i {
+  height: 15px;
+  display: block;
+  background: #81459f;
+  border-radius: 10px;
+}
+.freeBars > div + div i {
+  background: #bf93db;
+}
+.freeFigures .statementLines {
+  margin: 12px 0 15px;
+}
+.freeFigures .dueLine {
+  margin: 0;
+}
+.freeFigures .dueLine svg {
+  flex: none;
+  color: var(--accent);
+}
+.freeNext {
+  margin: 20px 0;
+  justify-content: space-between;
+}
+.freeNext p {
+  margin-top: 6px;
+}
+.freeNext button {
+  margin: 0;
+  flex: none;
+}
+.freeScenario .pane > p,
+.freeScenario input[type='range'] {
+  margin: 15px 0;
+}
+.freeScenario input[type='range'] {
+  accent-color: var(--accent);
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.freeScenario .link {
+  margin: 14px 0;
+}
+.freeScenario .spread {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+.freeFoot {
+  padding: 20px 0 36px;
+  font-size: 0.9rem;
+  gap: 22px;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+}
+.freeFoot span {
+  margin-right: auto;
+  gap: 6px;
+}
+.accountPreview .accountMenu b svg {
+  display: block;
+}
+@media (max-width: 760px) {
+  .freeMeter {
+    gap: 5px 10px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+  }
+  .freeMeter > span:last-child {
+    width: 100%;
+    font-size: 0.8rem;
+  }
+  .freeCaption {
+    font-size: 0.88rem;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .freeCaption .link {
+    white-space: nowrap;
+  }
+  .freeCaption > span {
+    gap: 7px;
+  }
+  .freeNext {
+    align-items: start;
+    flex-direction: column;
+  }
+  .freeFoot {
+    gap: 14px;
+  }
+  .freeFoot span {
+    width: 100%;
+  }
+  .freeFoot .link {
+    font-size: 0.85rem;
+  }
+  .flowPane .chartAmount > div {
+    gap: 4px 10px;
+  }
+}
+.freeStart {
+  margin-top: 22px;
+  grid-template-columns: 1fr 1fr;
+}
+.freeStart .pane {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.freeStart .pane p {
+  margin: 12px 0 22px;
+}
+.freeStart .link {
+  margin-top: auto;
+}
+.starterArt {
+  height: 83px;
+  width: 165px;
+  position: relative;
+  margin: 0 0 20px;
+}
+.starterArt .miniCard {
+  width: 100px;
+  position: absolute;
+  left: 8px;
+  top: 11px;
+  transform: rotate(-9deg);
+  border-radius: 11px;
+}
+.starterArt > span + span {
+  position: absolute;
+  left: 76px;
+  top: 3px;
+  background: #fcfaff;
+  color: var(--accent);
+  width: 62px;
+  height: 77px;
+  transform: rotate(8deg);
+  box-shadow: 0 5px 15px #351a4a20;
+  border: 1px solid #e4d9ed;
+  border-radius: 9px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+.starterArt > span + span i {
+  background: #cfb7dd;
+  height: 3px;
+  border-radius: 3px;
+}
+.starterArt > span + span i:last-child {
+  width: 63%;
+}
+@media (max-width: 760px) {
+  .freeStart {
+    grid-template-columns: 1fr;
+  }
+  .accountPreview .freeDashboard .welcome {
+    align-items: center;
+    text-align: center;
+  }
+  .freeDashboard .welcome p {
+    max-width: 39ch;
+  }
+  .accountPreview .freeDashboard + .mobileDock .dockChoices button {
+    flex-direction: column;
+    gap: 3px;
+    font-size: clamp(0.71rem, 3.2vw, 0.84rem);
+  }
+  .freeDashboard + .mobileDock .dockChoices {
+    grid-template-columns: 1.3fr 1fr 0.86fr 1fr;
+  }
+  .accountPreview .freeDashboard {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+}
+@media screen {
+  .report .explain {
+    padding: clamp(17px, 2.25vw, 32px);
+    border-radius: 24px;
+    border: 1px solid #e9e2ef;
+    background: white;
+    min-width: 0;
+  }
+  .report .explain h2,
+  .report .paper h2 {
+    font-size: 1.5rem;
+  }
+  .report .explain > p {
+    font-size: 1rem;
+  }
+  .report .cloudInfo {
+    padding: 12px 16px;
+    border-radius: 15px;
+    background: var(--soft);
+    font-size: 0.9rem;
+  }
+  .report .cloudInfo .link {
+    font-size: inherit;
+  }
+  .report .tabs {
+    margin-bottom: 20px;
+  }
+}
+@media screen and (min-width: 991px) {
+  .report .reportGrid {
+    grid-template-columns: 1.55fr 1fr;
+    gap: 22px;
+  }
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { backend } from '../../../server/provider.mjs';
+import { ticket, same } from '../../../server/security.mjs';
 import { AccountError } from '../../../server/account.mjs';
 
 export const runtime = 'nodejs';
@@ -69,15 +70,29 @@ export async function POST(req) {
       return res;
     }
     if (body.action === 'verify') {
-      const raw = await service.verify(body.email, body.code, req.cookies.get(challenge)?.value);
-      const res = json(await service.run(raw, { action: 'status' }));
-      res.cookies.set(cookie, raw, { ...options, maxAge: 43200 });
+      if (
+        body.stepUp &&
+        (!token || !same((await service.run(token, { action: 'status' })).guard, body.guard))
+      )
+        return json({ error: 'Your account changed. Please refresh.' }, 409);
+      const raw = await service.verify(
+        body.email,
+        body.code,
+        req.cookies.get(challenge)?.value,
+        body.remember === true || body.stepUp === true,
+        body.stepUp === true ? token : null,
+      );
+      const profile = await service.run(raw, { action: 'status' });
+      const res = json(profile);
+      res.cookies.set(cookie, raw, { ...options, maxAge: profile.remembered ? 90 * 86400 : 43200 });
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });
       return res;
     }
-    const result = token ? await service.run(token, body) : null;
+    const replacement = body.action === 'enable' ? ticket() : null;
+    const result = token ? await service.run(token, body, replacement) : null;
     if (!result && body.action !== 'logout') return json({ error: 'Please sign in again.' }, 401);
     const res = json(result ?? { signedIn: false });
+    if (replacement) res.cookies.set(cookie, replacement, { ...options, maxAge: 43200 });
     if (body.action === 'logout') {
       res.cookies.set(cookie, '', { ...options, maxAge: 0 });
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });

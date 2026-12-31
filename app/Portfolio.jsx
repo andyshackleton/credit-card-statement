@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import {
+  BookOpen,
+  Home,
   ArrowDownRight,
   ArrowUpRight,
   ArrowRight,
@@ -18,6 +20,7 @@ import {
   LogOut,
   RotateCcw,
 } from 'lucide-react';
+import { Movement } from './Movement';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
 import { MobileNav } from './MobileNav';
@@ -861,160 +864,417 @@ function Brand({ exit }) {
 }
 const initial = { aliases: names, who: 'Andy', imported: [], plan: defaultPlan, billing: 'Monthly' };
 
-function FreeCheck({ used, setUsed, upgrade, guides }) {
+export function FreeDashboard({
+  returningDemo = false,
+  profile,
+  choose,
+  used = [],
+  setUsed,
+  upgrade,
+  exit,
+  guides,
+  logout,
+  busy,
+  error,
+}) {
+  const demo = !profile;
   const [card, pick] = useState(0),
     [month, period] = useState(5),
-    [active, setActive] = useState(null),
-    [amount, payment] = useState('350');
-  function review(card, month) {
-    setActive({ card, month });
-    payment(String(cards[card][month].paid));
+    [popup, open] = useState(null);
+  const [active, select] = useState(demo ? used.at(-1) : undefined);
+  const [view, show] = useState('progress');
+  const [amount, payment] = useState(
+    String(active == null ? 350 : cards[Math.floor(active / months.length)][active % months.length].paid),
+  );
+  const left = demo ? allowance - used.length : profile.left;
+  const c = active == null ? 0 : Math.floor(active / months.length);
+  const m = active == null ? 5 : active % months.length;
+  const row = cards[c][m];
+  const reset = demo ? '1 January 2027' : profile.reset;
+  function jump(to) {
+    show(to);
     window.scrollTo(0, 0);
   }
-  const row = active && cards[active.card][active.month];
-  const next = useCheck(used, card, month),
-    repeat = next === used;
-  const estimate =
-    row &&
-    /^\d+(\.\d{1,2})?$/.test(amount) &&
-    Number(amount) >= row.minimum &&
-    Number(amount) <= row.closing &&
-    simulate([row], [Number(amount)], active.month);
+  function review(code) {
+    const index = Math.floor(code / months.length),
+      selected = code % months.length;
+    select(code);
+    payment(String(code == null ? 350 : cards[index][selected].paid));
+    open(null);
+    jump('progress');
+  }
+  const next = useCheck(used, card, month);
+  function add() {
+    if (!demo) return choose();
+    pick(active == null ? 0 : (c + 1) % 3);
+    period(m);
+    open('pick');
+  }
+  const compare = () => jump('plan');
+  const progress = () => jump('progress');
+  const menu = () => open('menu');
+  const tabs = [
+    ['My Progress', ChartSpline, progress, 'progress'],
+    ['My Plan', CalendarDays, compare, 'plan'],
+  ];
+  const base = simulate([row], [row.paid], m);
+  const valid =
+    /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
+  const estimate = valid && simulate([row], [Number(amount)], m);
+  const sample = active == null;
+  const change = Math.round((row.closing - row.opening) * 100) / 100;
+  const title = demo ? 'Free preview' : 'Free';
+  const action = demo ? (left ? 'Choose sample' : 'Reopen sample') : left ? 'Choose a PDF' : 'Reopen a PDF';
+  const offer = demo ? 'Explore Plus' : 'Try Plus';
+  const accountOptions = [
+    ['Guides & tools', BookOpen, guides],
+    ...(demo || profile.canEnable ? [[offer, WalletCards, upgrade]] : []),
+    [demo ? 'Exit preview' : 'Home', Home, exit],
+    ...(!demo ? [['Sign out', LogOut, logout]] : []),
+  ];
   return (
-    <div className="freeWorkspace">
-      <div className="spread">
-        <div className="eyebrow">
-          <Check size={17} />
-          Verified Free preview
+    <>
+      <header className="wrap appHead">
+        <Brand exit={exit} />
+        <nav aria-label="Free sections">
+          {tabs.map(([name, Icon, act, id]) => (
+            <button key={name} aria-current={view === id ? 'page' : undefined} onClick={act}>
+              <Icon size={18} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        <button className="accountMenu" onClick={menu} aria-label="My account">
+          <span>{title}</span>
+          <b>
+            <UserRound size={18} />
+          </b>
+          <ChevronDown size={15} />
+        </button>
+      </header>
+      <main id="main" className="wrap workspace freeDashboard" tabIndex={-1}>
+        <div className="welcome">
+          <div>
+            <h1>
+              {view === 'plan' ? (
+                'My Plan'
+              ) : sample ? (
+                <>
+                  {returningDemo || profile?.remembered ? (
+                    <>
+                      Welcome <em>back.</em>
+                    </>
+                  ) : (
+                    <>
+                      Check your <em>statement.</em>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  My <em>Progress</em>
+                </>
+              )}
+            </h1>
+            <p>
+              {sample
+                ? demo
+                  ? returningDemo
+                    ? 'Your browser is remembered. Choose a fictional statement to try Free.'
+                    : 'Try a fictional statement to see how Free works.'
+                  : view === 'plan'
+                    ? 'Use this fictional example or open a PDF to compare your own payments.'
+                    : 'Choose a statement to see what changed and try different payments.'
+                : 'Explore one fictional statement at a time.'}
+            </p>
+          </div>
+          <Button className="cta compact" disabled={!!busy} onClick={add}>
+            <FileText size={18} />
+            {action}
+          </Button>
         </div>
-        <span>
-          {allowance - used.length} of {allowance} left
-        </span>
-      </div>
-      <h1>{active ? names[active.card] + ' · ' + label(active.month) : 'Check one statement'}</h1>
-      {!active ? (
-        <>
-          <p>
-            Choose a fictional PDF. Each new statement uses one check. Reopening one is free. Your allowance
-            resets on 1 January 2027.
+        {error && (
+          <p className="error" role="alert">
+            {error}
           </p>
+        )}
+        <div className="freeMeter">
+          <span className="checkMeter" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <i key={i} className={i < left ? 'available' : ''} />
+            ))}
+          </span>
+          <strong>{left} of 3 checks left this month</strong>
+          <span>
+            {left === 0 ? 'Reopen a checked statement for free.' : 'Repeat checks are free.'} Resets {reset}.
+          </span>
+        </div>
+        {sample && view === 'progress' ? (
+          <div className="accountGrid freeStart">
+            <section className="pane">
+              <div className="starterArt" aria-hidden="true">
+                <CardIcon id={0} />
+                <span>
+                  <FileText size={22} /> <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+              <h2>Where did my payment go?</h2>
+              <p>
+                See how spending, refunds and interest affected your balance. Check the minimum payment and
+                when it’s due.
+              </p>
+              <button className="link" onClick={demo ? add : () => review(5)}>
+                {demo ? 'Choose an example' : 'See a sample statement'}
+                <ArrowRight size={16} />
+              </button>
+            </section>
+            <section className="pane planShortcut">
+              <div className="starterArt" aria-hidden="true">
+                <svg viewBox="0 0 158 78" fill="none" width="152">
+                  <path d="M3 10H155M3 38H155M3 66H155" stroke="#ddcde7" strokeDasharray="3 3" />
+                  <path d="M5 12Q81 27 152 66" stroke="#b990ce" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M5 12Q60 28 92 66" stroke="#743692" strokeWidth="3" strokeLinecap="round" />
+                  <circle cx="92" cy="66" r="5" fill="#743692" />
+                  <circle cx="152" cy="66" r="5" fill="#b990ce" />
+                </svg>
+              </div>
+              <h2>When could I pay it off?</h2>
+              <p>Explore monthly payments and see how the estimated finish date and total interest change.</p>
+              <button className="link" onClick={compare}>
+                Try a sample plan <ArrowRight size={16} />
+              </button>
+            </section>
+          </div>
+        ) : (
+          <>
+            <div className="freeCaption">
+              <span>
+                <CardIcon id={c} />
+                {names[c]} · {label(m)}
+              </span>
+              {!sample ? (
+                <button className="link" onClick={() => review(undefined)}>
+                  <X size={16} />
+                  Close
+                </button>
+              ) : (
+                <span>Example</span>
+              )}
+            </div>
+            {view === 'progress' ? (
+              <>
+                <div className="accountGrid">
+                  <section className="pane flowPane">
+                    <div className="chartAmount">
+                      <p>Closing balance</p>
+                      <div>
+                        <strong>{money(row.closing)}</strong>
+                        <Change amount={change} />
+                      </div>
+                    </div>
+                    <Movement outgoing={row.spent + row.charges} paid={row.paid} />
+                    <p className="summaryLine">
+                      {change > 0
+                        ? 'Spending and interest exceeded your payments by '
+                        : change < 0
+                          ? 'Your payments exceeded spending and interest by '
+                          : 'Payments matched spending and interest'}
+                      {change !== 0 && <b>{money(Math.abs(change))}</b>}.
+                    </p>
+                  </section>
+                  <section className="pane freeFigures">
+                    <h2>What changed?</h2>
+                    <StatementRows row={row} />
+                    <Due row={row} />
+                  </section>
+                </div>
+                <section className="pane planShortcut freeNext">
+                  <div>
+                    <h2>My Plan</h2>
+                    <p>
+                      At {money(row.paid)} a month, the estimated finish is <b>{base.finish}</b>.
+                    </p>
+                    <small>At {row.rate}% annual interest, with no new spending or fees.</small>
+                  </div>
+                  <Button className="alt compact" variant="secondary" onClick={compare}>
+                    Compare payments <ArrowRight size={17} />
+                  </Button>
+                </section>
+              </>
+            ) : (
+              <div className="accountGrid planGrid freeScenario">
+                <section className="pane">
+                  <h2>What if I paid more or less?</h2>
+                  <p>Try a monthly amount against this sample balance of {money(row.closing)}.</p>
+                  <Input
+                    label="Monthly payment (£)"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => payment(e.target.value)}
+                  />
+                  <input
+                    aria-label="Adjust monthly payment"
+                    type="range"
+                    min={row.minimum}
+                    max={row.closing}
+                    step="1"
+                    value={valid ? Number(amount) : row.minimum}
+                    onChange={(e) => payment(e.target.value)}
+                  />
+                  <div className="spread">
+                    <span>{money(row.minimum)}</span>
+                    <span>{money(row.closing)}</span>
+                  </div>
+                  <button className="link" onClick={() => payment(String(row.paid))}>
+                    <RotateCcw size={16} />
+                    Reset to {money(row.paid)}
+                  </button>
+                  <p className="finePrint">
+                    Fixed monthly payments at {row.rate}% annual interest. No new spending or fees. This
+                    example isn’t saved.
+                  </p>
+                </section>
+                <section className="pane forecastPanel">
+                  <div aria-live="polite">
+                    {estimate ? (
+                      <>
+                        <p>Estimated finish</p>
+                        <strong>{estimate.finish}</strong>
+                        <p>
+                          {estimate.months} {estimate.months === 1 ? 'month' : 'months'} ·{' '}
+                          {gbp(estimate.interest, true)} estimated interest
+                        </p>
+                      </>
+                    ) : (
+                      <p>
+                        Enter between {money(row.minimum)} and {money(row.closing)}.
+                      </p>
+                    )}
+                  </div>
+                  {estimate && <Chart a={base} b={estimate} base={row.paid} pay={Number(amount)} />}
+                </section>
+              </div>
+            )}
+          </>
+        )}
+        <div className="freeFoot">
+          <span>
+            <LockKeyhole size={16} />
+            {demo ? 'Fictional data only' : 'PDFs stay on your device'}
+          </span>
+          <button className="link" onClick={guides}>
+            Guides &amp; tools
+          </button>
+          {(demo || profile.canEnable) && (
+            <button className="link" onClick={upgrade}>
+              Track multiple cards with Plus <ArrowRight size={16} />
+            </button>
+          )}
+          <button className="link" disabled={!!busy} onClick={demo ? exit : logout}>
+            {demo ? 'Exit preview' : 'Sign out'}
+          </button>
+        </div>
+      </main>
+      <MobileNav
+        report
+        current={view}
+        items={[...tabs, ['Check', Plus, add, 'check'], ['Account', UserRound, menu, 'account']]}
+        groups={[
+          [title, [...tabs, [action, FileText, add]]],
+          ['More', accountOptions],
+        ]}
+      />
+      {popup === 'menu' && (
+        <Popup title={title} close={() => open(null)}>
+          <p>
+            {demo
+              ? 'This example uses fictional cards and resets on refresh.'
+              : profile.remembered
+                ? 'Free is remembered on this browser for up to 90 days. Sign out to forget it.'
+                : 'You’re signed in for up to 12 hours.'}
+          </p>
+          {accountOptions.map(([name, Icon, act]) => (
+            <button
+              key={name}
+              className="dialogItem"
+              onClick={() => {
+                open(null);
+                act();
+              }}
+            >
+              <Icon size={18} />
+              {name}
+              <ChevronRight size={16} />
+            </button>
+          ))}
+        </Popup>
+      )}
+      {demo && popup === 'pick' && (
+        <Popup title="Choose a sample" close={() => open(null)}>
+          <p>Check one fictional statement at a time. You can switch cards.</p>
           <div className="freePicks">
             <label>
               Card
-              <select value={card} onChange={(e) => pick(+e.target.value)}>
-                {names.map((n, i) => (
-                  <option key={n} value={i}>
-                    {n}
+              <select value={card} onChange={(e) => pick(Number(e.target.value))}>
+                {names.map((name, i) => (
+                  <option key={name} value={i}>
+                    {name}
                   </option>
                 ))}
               </select>
             </label>
             <label>
               Statement
-              <select value={month} onChange={(e) => period(+e.target.value)}>
+              <select value={month} onChange={(e) => period(Number(e.target.value))}>
                 {months.slice(0, 6).map((n, i) => (
                   <option key={n} value={i}>
-                    {n} 2026
+                    {label(i)}
                   </option>
                 ))}
               </select>
             </label>
           </div>
-          {next ? (
+          {next && left > 0 ? (
             <Button
               className="cta compact"
               onClick={() => {
                 setUsed(next);
-                review(card, month);
+                review(card * months.length + month);
               }}
             >
-              {repeat ? 'Reopen sample' : 'Check sample statement'}
+              {next === used ? 'Reopen sample' : 'Check sample statement'}
               <ArrowRight size={17} />
             </Button>
           ) : (
             <p className="accountNotice" role="status">
-              All three checks used. You can check new statements on 1 January. The guides and calculators are
-              still free.
+              All three checks used. Reopen a checked sample below.
             </p>
           )}
           {used.length > 0 && (
-            <section>
-              <h2>Reopen a sample for free</h2>
-              {used.map((code) => {
-                const c = Math.floor(code / months.length),
-                  m = code % months.length;
-                return (
-                  <button className="dialogItem" key={code} onClick={() => review(c, m)}>
-                    <CardIcon id={c} />
-                    {names[c]} · {label(m)}
-                    <ChevronRight size={16} />
-                  </button>
-                );
-              })}
-            </section>
+            <>
+              <h3>Reopen for free</h3>
+              {used.map((code) => (
+                <button className="dialogItem" key={code} onClick={() => review(code)}>
+                  <CardIcon id={Math.floor(code / months.length)} />
+                  {names[Math.floor(code / months.length)]} · {label(code % months.length)}
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </>
           )}
-        </>
-      ) : (
-        <>
-          <section>
-            <h2>My Progress</h2>
-            <StatementRows row={row} />
-            <Due row={row} />
-          </section>
-          <section>
-            <h2>My Plan</h2>
-            <p>Change the last payment amount to explore a different scenario.</p>
-            <Input
-              label="Monthly payment (£)"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => payment(e.target.value)}
-            />
-            <p role="status">
-              {estimate
-                ? 'Estimated finish in ' +
-                  estimate.finish +
-                  ' with ' +
-                  gbp(estimate.interest, true) +
-                  ' interest.'
-                : 'Enter ' + money(row.minimum) + ' to ' + money(row.closing) + '.'}
-            </p>
-            <p className="finePrint">
-              Fixed payments and {row.rate}% annual interest with no new spending or fees. Illustration only.
-            </p>
-          </section>
-          <button
-            className="link"
-            onClick={() => {
-              setActive(null);
-              window.scrollTo(0, 0);
-              pick((active.card + 1) % 3);
-              period(active.card === 2 ? (active.month + 5) % 6 : active.month);
-            }}
-          >
-            Close and check another statement <ArrowRight size={17} />
-          </button>
-        </>
+        </Popup>
       )}
-      <div className="upsell">
-        <h2>Want to see all three cards together?</h2>
-        <p>
-          Plus adds monthly history and saved scenarios. Explore a separate sample account with 18 statements.
-        </p>
-        <button className="link" onClick={upgrade}>
-          Explore Plus <ArrowRight size={16} />
-        </button>
-      </div>
-      <button className="link" onClick={guides}>
-        Free guides &amp; calculators
-      </button>
-    </div>
+    </>
   );
 }
 export default function Portfolio({ entry, exit, guides }) {
-  const [stage, setStage] = useState(entry === 'start' ? 'join' : 'plus'),
+  const [stage, setStage] = useState(
+      ['free-return', 'free-account'].includes(entry) ? 'free' : entry === 'start' ? 'join' : 'plus',
+    ),
     [model, setModel] = useState(initial),
-    [used, setUsed] = useState([]),
+    [used, setUsed] = useState(entry === 'free-account' ? [5] : []),
     [returning, setReturning] = useState(false);
   function move(to) {
     setStage(to);
@@ -1022,7 +1282,7 @@ export default function Portfolio({ entry, exit, guides }) {
   }
   function free() {
     setReturning(false);
-    move('join');
+    move('free');
   }
   function signOut() {
     setReturning(true);
@@ -1031,7 +1291,13 @@ export default function Portfolio({ entry, exit, guides }) {
   const [annual, setAnnual] = useState(false);
   return (
     <div className="accountPreview">
-      {stage === 'plus' ? (
+      {stage === 'free' ? (
+        <FreeDashboard
+          returningDemo={entry === 'free-return'}
+          {...{ used, setUsed, exit, guides }}
+          upgrade={() => move('upgrade')}
+        />
+      ) : stage === 'plus' ? (
         <PlusDashboard
           {...{ model, setModel, exit, goFree: free, signOut }}
           startPlan={entry === 'plus-plan'}
@@ -1045,9 +1311,7 @@ export default function Portfolio({ entry, exit, guides }) {
             </button>
           </header>
           <main className="authPreview wrap">
-            {stage === 'free' ? (
-              <FreeCheck {...{ used, setUsed, guides }} upgrade={() => move('upgrade')} />
-            ) : stage === 'upgrade' ? (
+            {stage === 'upgrade' ? (
               <>
                 <div className="eyebrow">
                   <WalletCards />
@@ -1093,10 +1357,10 @@ export default function Portfolio({ entry, exit, guides }) {
                 </h1>
                 <p>
                   {stage === 'mail'
-                    ? 'This is a simulated email. Open the example link below to continue.'
+                    ? 'This is a simulated email. Use the example code below to continue.'
                     : returning
-                      ? 'Use your email link to return to your Plus dashboard.'
-                      : 'Verify once to check three statements each month, one at a time. You can use different cards. Free keeps no combined history.'}
+                      ? 'Use an email code to return to your Plus dashboard.'
+                      : 'Check three statements each month, one at a time. Free can remember your browser for 90 days without saving your statements.'}
                 </p>
                 <div className="demoMail">
                   <span>{stage === 'mail' ? 'To' : 'Example email'}</span>
@@ -1104,8 +1368,8 @@ export default function Portfolio({ entry, exit, guides }) {
                   {stage === 'mail' && (
                     <p>
                       {returning
-                        ? 'Sign in to your Statement Check Plus example.'
-                        : 'Confirm your email to open Statement Check Free.'}
+                        ? 'Your example Plus code is 4826 5931.'
+                        : 'Your example Free code is 4826 5931.'}
                     </p>
                   )}
                 </div>
@@ -1117,7 +1381,7 @@ export default function Portfolio({ entry, exit, guides }) {
                     ? returning
                       ? 'Sign in to Plus'
                       : 'Verify my email'
-                    : 'Preview email link'}
+                    : 'Preview email code'}
                   <ArrowRight size={17} />
                 </Button>
                 <p className="finePrint">

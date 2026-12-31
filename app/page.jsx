@@ -26,7 +26,7 @@ import Report from './Report';
 import './style.css';
 import './journey.css';
 import './editions.css';
-import Portfolio from './Portfolio';
+import Portfolio, { FreeDashboard } from './Portfolio';
 import './portfolio.css';
 import { Member, Verify, Consent, ChooseCard, request, nextCard } from './Member';
 import { summarise } from './history.mjs';
@@ -35,7 +35,7 @@ const faq = [
   {
     title: 'Is it free?',
     content:
-      'Verify your email to check three different statements each calendar month, one at a time. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
+      'Verify your email to check three different statements each calendar month, one at a time. You can remember your browser for 90 days on Free. Sign out to forget it. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
   },
   {
     title: 'Where do I find my statement?',
@@ -55,7 +55,7 @@ const faq = [
   {
     title: 'How do I return next month?',
     content:
-      'Sign in with the same email address. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
+      'On Free, choose “Remember me” on a personal device to skip the code for up to 90 days. Otherwise, sign in with the same email address. With Plus, open My account and choose a card to view its history or add a month. To read the full report again, select your PDF. Free starts each check afresh.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -120,7 +120,17 @@ export default function App() {
           resetSession();
           return;
         }
-        if (!profile && current.signedIn) setProfile(current);
+        if (current.signedIn) {
+          setProfile(current);
+          if (
+            !profile &&
+            current.remembered &&
+            !window.location.hash &&
+            !pending.current &&
+            !dialog.current?.open
+          )
+            setPage((prev) => (prev === 'home' ? 'member' : prev));
+        }
       } catch {}
     }
     if (!profile) refresh();
@@ -281,13 +291,14 @@ export default function App() {
   }
   function invite() {
     setError('');
-    setModal('consent');
+    setModal(profile?.needsCode ? 'stepUp' : 'consent');
   }
   async function enable() {
     setBusy('Enabling Plus…');
     setError('');
     try {
       const current = await commit(profile, 'enable', { consent: true });
+      authEpoch.current++;
       if (data && data !== example) {
         const row = summarise(data);
         let id = null;
@@ -300,7 +311,10 @@ export default function App() {
       }
       closeModal();
     } catch (e) {
-      setError(e.message);
+      if (e.status === 428) {
+        setModal('stepUp');
+        setError('');
+      } else setError(e.message);
     } finally {
       setBusy('');
     }
@@ -416,7 +430,7 @@ export default function App() {
   useEffect(() => {
     function followLink() {
       const hash = location.hash.slice(1);
-      if (['plus', 'plus-plan', 'start'].includes(hash)) {
+      if (['plus', 'plus-plan', 'start', 'free-account', 'free-return'].includes(hash)) {
         setEntry(hash);
         go('account');
         return;
@@ -466,6 +480,19 @@ export default function App() {
       />
       {page === 'account' ? (
         <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
+      ) : page === 'member' && profile && !profile.plus ? (
+        <div className="accountPreview">
+          <FreeDashboard
+            profile={profile}
+            choose={() => addToCard(null)}
+            upgrade={invite}
+            exit={() => go('home')}
+            guides={guides}
+            logout={logout}
+            busy={busy}
+            error={cloudError}
+          />
+        </div>
       ) : page === 'member' && profile ? (
         <div className="accountPreview">
           <header className="wrap appHead">
@@ -476,7 +503,6 @@ export default function App() {
           </header>
           <Member
             {...{ profile, logout, remove, busy }}
-            upgrade={invite}
             choose={addToCard}
             error={cloudError}
             back={() => go('home')}
@@ -505,7 +531,11 @@ export default function App() {
               </>
             ) : (
               <div className="reportNav">
-                <Button className="alt compact" variant="secondary" onClick={() => go('home')}>
+                <Button
+                  className="alt compact"
+                  variant="secondary"
+                  onClick={() => go(profile && data !== example ? 'member' : 'home')}
+                >
                   <X size={17} />
                   Close report
                 </Button>
@@ -659,6 +689,7 @@ export default function App() {
                     <Logo onClick={() => go('home')} />
                     <button onClick={how}>How it works</button>
                     <button onClick={() => walkthrough('plus')}>Plus dashboard demo</button>
+                    <button onClick={() => walkthrough('free-account')}>Free dashboard</button>
                     <button onClick={() => walkthrough('start')}>Free sign-in demo</button>
                     <button onClick={progress}>My Progress · Sample</button>
                     <button onClick={repay}>My Plan · Sample</button>
@@ -719,7 +750,19 @@ export default function App() {
           >
             <X size={20} />
           </Button>
-          {modal === 'verify' ? (
+          {modal === 'stepUp' ? (
+            <Verify
+              key="stepUp"
+              stepUp={profile}
+              done={(user) => {
+                authEpoch.current++;
+                setProfile(user);
+                setModal('consent');
+              }}
+              busy={busy}
+              setBusy={setBusy}
+            />
+          ) : modal === 'verify' ? (
             <Verify hasFile={!!pending.current} done={verified} busy={busy} setBusy={setBusy} />
           ) : modal === 'consent' ? (
             <Consent withReport={!!data && data !== example} {...{ busy, enable, error }} />
@@ -811,7 +854,9 @@ export default function App() {
               <p>{faq[3].content}</p>
               <p>
                 We send your email address to Resend for sign-in and use a keyed identifier in our database.
-                Sign out on shared devices. You can remove saved cards in My account.
+                On Free, you can choose to stay signed in for up to 90 days using a cookie in this browser.
+                Sign out to remove it. Plus requires a new sign-in after 12 hours. You can remove saved cards
+                in My account.
               </p>
               {primary}
             </>

@@ -15,6 +15,8 @@ const expired = 'Your session has expired. Sign in again to continue.';
 const invalid = 'That code is incorrect or has expired. Check your latest email or request another code.';
 const stale = 'Your history changed in another tab. Refresh before saving.';
 const errors = {
+  mismatch: [409, 'Use the same email as your Free account to continue.'],
+  reauth: [428, 'Sign in again to enable Plus.'],
   session: [401, expired],
   code: [401, invalid],
   conflict: [409, stale],
@@ -55,7 +57,7 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     }
     return nonce;
   }
-  async function verify(addressInput, pin, nonce) {
+  async function verify(addressInput, pin, nonce, remember = false, prior = null) {
     const email = normalise(addressInput);
     requireValue(email && validToken(nonce) && typeof pin === 'string' && /^\d{8}$/.test(pin), invalid);
     const address = tag('email', email),
@@ -66,11 +68,13 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
       nonce: tag('nonce', nonce),
       proof: tag('code', address, nonce, pin),
       session: tag('ticket', raw),
+      remember: remember === true,
+      ...(prior ? { prior: tag('ticket', prior) } : {}),
     });
     requireValue(result.ok === true, invalid, 401);
     return raw;
   }
-  async function run(token, body) {
+  async function run(token, body, replacement) {
     requireValue(validToken(token), expired, 401);
     const session = tag('ticket', token),
       guard = tag('guard', token);
@@ -85,19 +89,33 @@ export function accounts({ rpc, keys, send, allowPlus = false }) {
     requireValue(write || ['status', 'enable', 'check', 'resume'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);
+    if (action === 'enable') requireValue(validToken(replacement));
     let state = await call(
-      action === 'enable' ? { op: 'enable', session, consent: true } : { op: 'status', session },
+      action === 'enable'
+        ? { op: 'enable', session, consent: true, replacement: tag('ticket', replacement) }
+        : { op: 'status', session },
     );
     if (!state.id || typeof state.plus !== 'boolean') throw Error('Missing account');
     const { id, plus } = state;
-    const result = { signedIn: true, guard, plus, canEnable: allowPlus };
+    const result = {
+      signedIn: true,
+      guard: action === 'enable' ? tag('guard', replacement) : guard,
+      plus,
+      canEnable: allowPlus,
+    };
     if (!plus) {
       requireValue(['status', 'check'].includes(action), 'Plus is required to save history.', 403);
       if (action === 'check') {
         requireValue(validToken(body.fingerprint));
         state = await call({ op: 'check', session, marker: tag('checked', id, body.fingerprint) });
       }
-      return { ...result, left: state.left };
+      return {
+        ...result,
+        left: state.left,
+        reset: state.reset,
+        remembered: state.remembered,
+        needsCode: state.needsCode,
+      };
     }
     requireValue(action !== 'check', stale, 409);
     let { version, sealed } = state;

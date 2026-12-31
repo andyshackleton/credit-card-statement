@@ -1,3 +1,4 @@
+import { Movement } from './Movement';
 import { CreditUsage, Purchase, StatementNumbers } from './Details';
 import { labels, exportData } from './report-data.mjs';
 import { MobileNav } from './MobileNav';
@@ -58,6 +59,9 @@ function Figures({ data }) {
         <p>
           <Explanation data={data} />
         </p>
+        {data.balanceBreakdown && data.balanceChange != null && data.payment?.value > 0 && (
+          <Movement outgoing={data.balanceChange + data.payment.value} paid={data.payment.value} />
+        )}
         {!data.balanceBreakdown && (
           <p className="hint">
             We couldn’t reconcile a full breakdown. These are the figures we could check.
@@ -327,19 +331,6 @@ export default function Report({
             </button>
           </div>
         )}
-        {!multi && (!plus || sample) && (
-          <div className="plusInvite">
-            <p>
-              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
-              {sample
-                ? 'See the same December figures in the Plus demo.'
-                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
-            </p>
-            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
-              {sample ? 'See Plus sample' : 'Try Plus'}
-            </Button>
-          </div>
-        )}
         <div hidden={plan}>
           {plus && !sample && (
             <HistoryPanel
@@ -382,6 +373,19 @@ export default function Report({
           </div>
           <Purchase data={data} />
         </div>
+        {!multi && (!plus || sample) && (
+          <div className="plusInvite">
+            <p>
+              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
+              {sample
+                ? 'See the same December figures in the Plus demo.'
+                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
+            </p>
+            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
+              {sample ? 'See Plus sample' : 'Try Plus'}
+            </Button>
+          </div>
+        )}
         <div hidden={!plan}>
           <div className="seg cardTabs">
             <button onClick={() => navigate('repayments')} aria-pressed={!multi}>

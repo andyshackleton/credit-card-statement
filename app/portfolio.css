@@ -549,16 +549,14 @@
   margin: 16px 0;
   font-size: clamp(2.2rem, 4vw, 3.3rem);
 }
-.demoMail,
-.upsell {
+.demoMail {
   background: var(--soft);
   border-radius: 18px;
   padding: 20px 24px;
   margin: 24px 0;
 }
 .demoMail span,
-.finePrint,
-.freeWorkspace > .spread > span {
+.finePrint {
   color: var(--text-secondary);
   font-size: 0.88rem;
 }
@@ -567,11 +565,6 @@
 }
 .authPreview p {
   margin: 10px 0 20px;
-}
-.freeWorkspace section {
-  margin-top: 22px;
-  border-top: 1px solid var(--border);
-  padding: 20px 0 4px;
 }
 .billing,
 .freePicks {
