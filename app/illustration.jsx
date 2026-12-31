@@ -1,4 +1,9 @@
-import { ReceiptText, ShoppingBag, Percent, Wallet, CalendarDays, TrendingUp } from 'lucide-react';
+import { ArrowRight, TrendingDown } from 'lucide-react';
+import { history } from './journey.mjs';
+import { gbp } from './plan';
+const last = history[history.length - 1];
+const trend = history.map((row, i) => [6 + 60 * i, 10 + (history[0].closing - row.closing) / 13]);
+const path = 'M' + trend.join(' L');
 function Card() {
   return (
     <div className="plastic" aria-hidden="true">
@@ -45,38 +50,62 @@ export function Illustration({ open }) {
   return (
     <div className="scene">
       <Card />
-      <button className="receipt" onClick={open} aria-label="Open the sample statement report">
+      <button
+        className="receipt trendReceipt"
+        onClick={open}
+        aria-label="Explore six sample statements in My Progress"
+      >
         <span className="spread over">
-          <span>Statement balance</span>
-          <span className="example">Sample report</span>
+          <span>December balance</span>
+          <span className="example">Sample</span>
         </span>
         <span className="spread total">
           <strong>
-            £2,400<span>.00</span>
+            {gbp(last.closing)}
+            <span>.00</span>
           </strong>
           <span className="delta">
-            <TrendingUp size={17} /> £250 higher
+            <TrendingDown size={17} />
+            {gbp(history[0].opening - last.closing)} lower since July
           </span>
         </span>
-        <span className="items">
-          {[
-            [ReceiptText, 'Previous balance', '£2,150.00'],
-            [ShoppingBag, 'Spending after refunds', '+£570.60'],
-            [Percent, 'Interest and fees', '+£29.40'],
-            [Wallet, 'Payment received', '−£350.00'],
-          ].map(([Icon, label, amount], i) => (
-            <span key={i}>
-              <i>
-                <Icon size={17} />
-              </i>
-              {label}
-              <b>{amount}</b>
-            </span>
+        <svg className="spark" viewBox="0 0 312 114" aria-hidden="true">
+          <defs>
+            <linearGradient id="fade" x2="0" y2="1">
+              <stop stopColor="#a671ca" stopOpacity=".34" />
+              <stop offset="1" stopColor="#a671ca" stopOpacity=".02" />
+            </linearGradient>
+          </defs>
+          {[14, 57, 100].map((y) => (
+            <path key={y} d={'M6 ' + y + 'h300'} stroke="#ebe3f0" strokeDasharray="3 4" />
+          ))}
+          <path d={path + ' V114 H6Z'} fill="url(#fade)" />
+          <path
+            d={path}
+            fill="none"
+            stroke="currentColor"
+            style={{ strokeWidth: 3 }}
+            strokeLinejoin="round"
+          />
+          {trend.map(([x, y], i) => (
+            <circle
+              key={x}
+              cx={x}
+              cy={y}
+              r={i === 5 ? 5 : 3.8}
+              stroke="currentColor"
+              fill={i === 5 ? 'currentColor' : 'white'}
+            />
+          ))}
+        </svg>
+        <span className="spread sparkAxis">
+          {history.map((row) => (
+            <span key={row.name}>{row.name.slice(0, 3)}</span>
           ))}
         </span>
-        <span className="minimum">
-          <CalendarDays size={19} />
-          Minimum due <b>£62 by 25 Jan</b>
+        <span className="spread sparkLink">
+          Why did my balance go up in December?
+          <ArrowRight size={17} />
         </span>
       </button>
     </div>

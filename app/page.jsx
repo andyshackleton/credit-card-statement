@@ -16,13 +16,15 @@ import {
   ChartSpline,
   WalletCards,
   Home,
+  CalendarDays,
 } from 'lucide-react';
 import { example } from './sample.mjs';
 import { readPDF } from './reader';
 import { Illustration } from './illustration';
-import { Plan } from './plan';
+import { Journey, initialModel } from './Journey';
 import Report from './Report';
 import './style.css';
+import './journey.css';
 const faq = [
   {
     title: 'Is it free?',
@@ -44,6 +46,11 @@ const faq = [
       'The PDF is read in this browser. Statement Check doesn’t upload the file or save the results. Close the report or refresh the page to clear the figures.',
   },
   {
+    title: 'Can I track my own progress over six months?',
+    content:
+      'My Progress and My Plan show six fictional statements. You can check your own PDF and compare repayments now. Save a report to your device to refer back to it next month. We don’t keep your history.',
+  },
+  {
     title: 'What if a figure is missing?',
     content:
       'Statement layouts vary. If a figure is missing or unclear, check your original statement. Page numbers in the report show where to look for figures we found.',
@@ -54,7 +61,7 @@ const faq = [
       'The calculator applies monthly interest to the remaining balance before taking each fixed payment. It assumes no new spending or fees. If your statement lists different rates or an offer ending, we skip the estimate.',
   },
 ];
-import { Guides } from './Guides';
+import { Guides, GuideGroups } from './Guides';
 import { FolderOpen } from 'lucide-react';
 function Logo({ onClick }) {
   return (
@@ -71,6 +78,12 @@ export default function App() {
     [busy, setBusy] = useState(''),
     [drag, setDrag] = useState(false);
   const [initialExtra, setInitialExtra] = useState(25);
+  const [view, setView] = useState('progress');
+  const [model, setModel] = useState(initialModel);
+  function jump(tab) {
+    setView(tab);
+    go('home', 'journey');
+  }
   const [section, setSection] = useState('start');
   const destination = useRef('overview'),
     file = useRef(null),
@@ -163,15 +176,19 @@ export default function App() {
     },
     guides = () => setModal('guides'),
     help = () => go('home', 'faq'),
-    repay = () => go('home', 'repayments');
+    progress = () => jump('progress'),
+    repay = () => jump('plan');
   const links = [
     ['How it works', FileSearch, how],
-    ['Repayments', ChartSpline, repay],
+    ['My Progress', ChartSpline, progress],
+    ['My Plan', CalendarDays, repay],
     ['Guides & tools', BookOpen, guides],
   ];
   useEffect(() => {
     function followLink() {
       const hash = location.hash.slice(1);
+      if (hash === 'plan' || hash === 'repayments') repay();
+      if (hash === 'progress') progress();
       if (hash === 'examples') sample();
       if (hash === 'guides' || hash === 'ownership' || hash === 'how-it-works')
         setModal({ guides: 'guides', ownership: 'privacy', 'how-it-works': 'how' }[hash]);
@@ -189,9 +206,9 @@ export default function App() {
     </Button>
   );
   const sampleBtn = (
-    <Button size="lg" variant="secondary" className="alt" onClick={() => sample()}>
-      <FileText size={18} />
-      Try a sample
+    <Button size="lg" variant="secondary" className="alt" onClick={progress}>
+      <ChartSpline size={18} />
+      Explore sample
     </Button>
   );
   return (
@@ -264,13 +281,13 @@ export default function App() {
                   Free UK statement checker
                 </div>
                 <h1>
-                  Your credit card
+                  Take control of your
                   <br />
-                  statement, <em>explained.</em>
+                  credit card <em>debt.</em>
                 </h1>
                 <p>
-                  See why your balance changed, what you were charged and when to pay. Compare monthly
-                  payments to see how much interest you could save.
+                  Making payments but barely seeing your balance move? Check each statement to see what
+                  changed, what interest cost you and when you could be debt-free.
                 </p>
                 <div className="actions">
                   {primary}
@@ -286,11 +303,23 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <Illustration open={() => sample()} />
+              <Illustration
+                open={() => {
+                  setModel((prev) => ({ ...prev, month: initialModel.month }));
+                  progress();
+                }}
+              />
             </section>
             <section className="repay" id="repayments" tabIndex={-1}>
               <div className="wrap">
-                <Plan choose={() => choose('repayments')} more={(amount) => sample('repayments', amount)} />
+                <Journey
+                  view={view}
+                  jump={jump}
+                  model={model}
+                  update={setModel}
+                  report={() => sample()}
+                  choose={() => choose('overview')}
+                />
                 <div className="moreCards" id="multiple" tabIndex={-1}>
                   <WalletCards />
                   <div>
@@ -329,12 +358,14 @@ export default function App() {
             </section>
           </main>
           <MobileNav
-            current={modal === 'guides' ? 'guides' : section}
+            current={
+              modal === 'guides' || section === 'faq' ? 'guides' : section === 'repayments' ? view : section
+            }
             items={[
               ['Home', Home, () => go('home'), 'start'],
-              ['Repayments', ChartSpline, repay, 'repayments'],
+              ['My Progress', ChartSpline, progress, 'progress'],
+              ['My Plan', CalendarDays, repay, 'plan'],
               ['Guides', BookOpen, guides, 'guides'],
-              ['Help', HelpCircle, help, 'faq'],
             ]}
             groups={[
               [
@@ -342,13 +373,15 @@ export default function App() {
                 [
                   ['Home', Home, () => go('home')],
                   ['Choose statement PDF', FolderOpen, choose],
-                  ['Try a sample', FileText, () => sample()],
+                  ['December sample report', FileText, () => sample()],
                 ],
               ],
               [
                 'Repayments',
                 [
-                  ['Compare monthly payments', ChartSpline, repay],
+                  ['My Progress · Sample', ChartSpline, progress],
+                  ['My Plan · Sample', CalendarDays, repay],
+                  ['Compare monthly payments', ChartSpline, () => choose('repayments')],
                   ['Compare multiple cards', WalletCards, () => go('home', 'multiple')],
                 ],
               ],
@@ -363,14 +396,25 @@ export default function App() {
               ],
             ]}
           />
-          <footer className="wrap">
-            <Logo onClick={() => go('home')} />
-            <button onClick={guides}>Guides &amp; tools</button>
-            <button onClick={help}>FAQs</button>
-            <button onClick={() => setModal('privacy')}>Privacy</button>
-            <a href="mailto:hello@creditcardstatement.co.uk">Contact</a>
-            <button onClick={() => go('home')}>Back to top</button>
-            <span>© Statement Check</span>
+          <footer className="wrap siteFooter">
+            <div className="footerGrid">
+              <div className="footerStart">
+                <Logo onClick={() => go('home')} />
+                <button onClick={how}>How it works</button>
+                <button onClick={progress}>My Progress · Sample</button>
+                <button onClick={repay}>My Plan · Sample</button>
+                <button onClick={() => choose('repayments')}>Compare repayments with my PDF</button>
+                <button onClick={() => go('home', 'multiple')}>Compare multiple cards</button>
+              </div>
+              <GuideGroups />
+            </div>
+            <div className="footerBase">
+              <span>© Statement Check</span>
+              <button onClick={help}>Common questions</button>
+              <button onClick={() => setModal('privacy')}>Privacy</button>
+              <a href="mailto:hello@creditcardstatement.co.uk">Contact</a>
+              <button onClick={() => go('home')}>Back to top ↑</button>
+            </div>
           </footer>
         </>
       ) : (
@@ -386,7 +430,7 @@ export default function App() {
       )}
       <dialog
         ref={dialog}
-        className={modal === 'how' ? 'howDialog' : undefined}
+        className={modal === 'how' ? 'howDialog' : modal === 'guides' ? 'guideDialog' : undefined}
         aria-labelledby="title"
         onCancel={(e) => {
           e.preventDefault();

@@ -14,7 +14,7 @@ export const gbp = (v, fixed = false) =>
         maximumFractionDigits: 2,
       });
 const months = (n) => n + ' month' + (n === 1 ? '' : 's');
-function Chart({ a, b, base, pay }) {
+export function Chart({ a, b, base, pay }) {
   const end = Math.max(a.months, b.months);
   const line = (d) =>
     d.balances
@@ -22,8 +22,8 @@ function Chart({ a, b, base, pay }) {
       .join(' ');
   return (
     <div className="chart">
-      <div className="legend">
-        <span>{gbp(base)} a month</span>
+      <div className={base === pay ? 'legend singleLine' : 'legend'}>
+        {base !== pay && <span>{gbp(base)} a month</span>}
         <span>{gbp(pay)} a month</span>
       </div>
       <div className="plot">
@@ -31,7 +31,12 @@ function Chart({ a, b, base, pay }) {
         <span>£0</span>
         <svg
           role="img"
-          aria-label={'Balance falls to zero in ' + months(b.months) + ' compared with ' + months(a.months)}
+          aria-label={
+            gbp(pay) +
+            ' a month clears the balance in ' +
+            months(b.months) +
+            (base === pay ? '' : ' compared with ' + months(a.months) + ' at ' + gbp(base))
+          }
           preserveAspectRatio="none"
           viewBox="0 0 420 160"
         >

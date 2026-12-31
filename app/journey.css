@@ -1,0 +1,508 @@
+.trendReceipt .delta {
+  font-size: 0.83em;
+}
+.spark {
+  display: block;
+  width: 100%;
+  margin: 18px 0 4px;
+  color: var(--accent);
+}
+.sparkAxis {
+  color: var(--text-secondary);
+  font-size: 0.84em;
+  margin-inline: -3px;
+}
+.sparkLink {
+  border-top: 1px dashed #dcd2e6;
+  margin-top: 18px;
+  padding-top: 16px;
+  color: var(--accent);
+  font-size: 0.95em;
+  font-weight: 520;
+  gap: 10px;
+}
+.journeyTitle {
+  text-align: center;
+  margin-bottom: 34px;
+}
+.journeyTitle .eyebrow {
+  justify-content: center;
+}
+.journeyTitle h2 {
+  margin: 12px auto 15px;
+}
+.journeyTitle p {
+  font-size: 1.08rem;
+  max-width: 610px;
+  margin: auto;
+}
+.journey {
+  --inset: clamp(22px, 3.2vw, 46px);
+  background: #fff;
+  border: 1px solid #e4daeb;
+  box-shadow: 0 12px 35px #4b2a6607;
+  border-radius: 26px;
+  padding: 0 var(--inset);
+  outline: 0;
+  scroll-margin-top: 8px;
+}
+.journeyBar,
+.journeyEnd,
+.realReport,
+.footerBase {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.journeyBar {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+.journeyBar .seg {
+  display: flex;
+  background: #f4eff8;
+  padding: 5px;
+  border-radius: 16px;
+  min-width: 320px;
+}
+.journeyBar button,
+.journey .link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.journeyGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(38px, 6vw, 92px);
+  padding: var(--inset) 0;
+  align-items: center;
+}
+.journey h3 {
+  font-family: var(--font-display);
+  font-weight: 550;
+  letter-spacing: -0.05em;
+  font-size: clamp(1.65rem, 2.45vw, 2.35rem);
+  line-height: 1.15;
+}
+.journeyGrid > * {
+  min-width: 0;
+}
+.journey h3 + p {
+  margin-top: 10px;
+}
+.bars {
+  height: 216px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 26px -4px 10px;
+  background: repeating-linear-gradient(to top, transparent 0px 48px, #f2edf5 48px 49px) center bottom
+    34px/100% 80% no-repeat;
+}
+.bars button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: clamp(0.78rem, 1.16vw, 0.95rem);
+  border-radius: 8px;
+}
+.bars i {
+  width: 62%;
+  border-radius: 9px 9px 2px 2px;
+  background: linear-gradient(#bc94d6, #e7d8f1);
+  transition: background 0.15s;
+}
+.bars button:hover i,
+.bars [aria-pressed='true'] i {
+  background: linear-gradient(#9658b4, #69308b);
+}
+.bars [aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.journey .hint,
+.journeyEnd p,
+.journeyEnd button {
+  font-size: 0.875rem;
+}
+.detail {
+  border-left: 1px solid var(--border);
+  padding-left: var(--inset);
+}
+.detail dl {
+  margin: 18px 0;
+  font-size: 0.965rem;
+}
+.detail dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-secondary);
+  padding: 3px 0;
+}
+.detail dl div:last-child {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #dcd2e6;
+  font-weight: 550;
+  color: var(--foreground);
+}
+.detail dd {
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+  color: var(--foreground);
+}
+.detail p {
+  font-size: 0.965rem;
+}
+.detail button {
+  margin-top: 20px;
+}
+.journeyEnd {
+  border-top: 1px solid var(--border);
+  padding: 19px 0;
+}
+.realReport {
+  margin: 28px 0 0;
+  gap: 23px;
+}
+.realReport p {
+  margin-right: auto;
+  font-size: 0.94rem;
+}
+.realReport strong {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--foreground);
+}
+.realReport .link {
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+.target {
+  margin-top: 25px;
+  font-weight: 500;
+}
+.target select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--accent);
+  background: #faf8fc;
+  border: 1px solid #e2d7ea;
+  border-radius: 12px;
+  padding: 11px;
+}
+.planInputs .rangeLabel {
+  margin-top: 18px;
+}
+.tryGoal {
+  margin-top: 20px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 500;
+}
+.projection h3 {
+  font-size: clamp(2rem, 3vw, 3rem);
+  margin-top: 4px;
+}
+.projection .timing {
+  color: var(--accent);
+  font-weight: 500;
+}
+.projection .chart,
+.baseline {
+  margin: 20px 0 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+.projection .legend {
+  gap: 10px 20px;
+}
+.projection .plot svg {
+  height: 100px;
+}
+.siteFooter {
+  display: block;
+  padding-top: 52px;
+  text-align: left;
+}
+.footerGrid {
+  display: grid;
+  grid-template-columns: 1.1fr 1.22fr 1fr 1fr;
+  gap: 40px;
+}
+.footerGrid button,
+.footerGrid a {
+  display: block;
+  text-align: left;
+  font-size: 0.91rem;
+  padding: 6px 0;
+  border: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.footerGrid h3 {
+  font-family: var(--font-display);
+  font-weight: 550;
+  color: var(--foreground);
+  margin: 10px 0 13px;
+}
+.footerGrid .logo {
+  padding: 0;
+  margin: 0 0 8px;
+}
+.footerGrid a svg {
+  display: none;
+}
+.siteFooter a:hover,
+.siteFooter button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.footerBase {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.footerBase span {
+  margin-right: auto;
+}
+.guideDialog {
+  scrollbar-width: thin;
+  scrollbar-color: #ccb6d9 transparent;
+}
+@media (min-width: 760px) {
+  .guideDialog {
+    width: min(860px, 94%);
+    overscroll-behavior: contain;
+  }
+  .guideDialog .modal {
+    padding: 30px 36px;
+  }
+  .guideDialog h2 {
+    margin: 0 0 8px;
+  }
+  .guideDialog .modal p {
+    margin: 0;
+    font-size: 0.96rem;
+  }
+  .guideList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 40px;
+  }
+  .guideList .guideGroup:first-child {
+    grid-row: span 2;
+  }
+  .guideList .guideGroup a {
+    padding: 10px 0;
+  }
+}
+@media (min-width: 991px) and (max-width: 1180px) {
+  .top nav button svg {
+    display: none;
+  }
+  .top nav {
+    gap: 18px;
+  }
+}
+@media (min-width: 841px) and (max-width: 1000px) {
+  :root .hero button:is(.cta, .alt) {
+    padding-inline: 14px;
+    font-size: 0.93rem;
+  }
+}
+@media (max-width: 990px) {
+  .footerGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .siteFooter {
+    margin-bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+  .realReport {
+    flex-wrap: wrap;
+  }
+  .realReport p {
+    width: 100%;
+  }
+  .journeyGrid {
+    gap: 24px;
+  }
+  .journeyBar {
+    font-size: 0.86rem;
+  }
+  .journeyBar .seg {
+    min-width: 285px;
+  }
+}
+@media (max-width: 840px) {
+  .journeyGrid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .detail {
+    border-left: 0;
+    padding: 22px 0 0;
+    border-top: 1px solid var(--border);
+  }
+  .journeyBar {
+    flex-direction: column;
+    gap: 11px;
+    padding: 18px 0;
+  }
+  .journeyBar .seg {
+    min-width: 0;
+    width: min(100%, 365px);
+  }
+  .journeyEnd {
+    align-items: start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bars {
+    height: 171px;
+    margin-top: 16px;
+    font-size: 0.92rem;
+  }
+  .bars button {
+    font-size: 0.92em;
+  }
+}
+@media (max-width: 540px) {
+  .journeyTitle {
+    margin: 13px auto 22px;
+  }
+  .journeyTitle h2 {
+    font-size: 8vw;
+  }
+  .journeyTitle p {
+    font-size: 0.97rem;
+  }
+  .journeyTitle .eyebrow {
+    font-size: 0.8rem;
+  }
+  .journey {
+    margin-inline: -2.4vw;
+    --inset: 5vw;
+    border-radius: 20px;
+  }
+  .journeyBar .seg button {
+    font-size: 0.88rem;
+    padding: 6px;
+    gap: 6px;
+  }
+  .journeyBar span {
+    font-size: 0.82rem;
+  }
+  .journeyGrid p {
+    font-size: 0.925rem;
+  }
+  .bars {
+    height: 152px;
+    margin-inline: -9px;
+  }
+  .bars button {
+    font-size: clamp(0.68rem, 3.1vw, 0.81rem);
+  }
+  .journey .hint {
+    font-size: 0.83rem;
+  }
+  .detail dl {
+    font-size: 0.91rem;
+    margin: 12px 0;
+  }
+  :root .detail button.cta {
+    width: 100%;
+  }
+  .tryGoal,
+  .target {
+    font-size: 0.94rem;
+  }
+  .realReport {
+    flex-direction: column;
+    gap: 16px;
+    text-align: center;
+  }
+  .footerGrid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .footerGrid a,
+  .footerGrid button {
+    padding: 8px 0;
+  }
+  .footerGrid h3 {
+    margin: 0 0 6px;
+  }
+  .footerBase {
+    gap: 12px 20px;
+  }
+  .footerBase span {
+    width: 100%;
+    order: 1;
+  }
+  .trendReceipt .delta {
+    font-size: 0.8em;
+  }
+}
+@media (max-width: 375px) {
+  .journeyBar .seg button svg {
+    display: none;
+  }
+  .journeyBar span {
+    font-size: 0.73rem;
+  }
+  .trendReceipt .total {
+    gap: 3px;
+  }
+  .trendReceipt .total strong {
+    font-size: 1.6rem;
+  }
+}
+.legend.singleLine span:before {
+  border-top: 3px solid var(--accent);
+}
+.revised {
+  color: var(--accent);
+  margin-top: 10px;
+  font-weight: 500;
+}
+.bars button:hover:not([aria-pressed='true']) i {
+  background: #ad7ccc;
+}
+@media (max-width: 840px) {
+  .journey {
+    scroll-margin-top: -12px;
+  }
+  .journeyBar {
+    gap: 7px;
+    padding: 12px 0;
+  }
+  .journeyGrid {
+    gap: 16px;
+  }
+  .journeyGrid .detail {
+    padding-top: 16px;
+  }
+  .history .hint {
+    margin-top: 6px;
+  }
+  .planInputs .target {
+    margin-top: 14px;
+  }
+  .planInputs .rangeLabel {
+    margin-top: 10px;
+  }
+  .tryGoal {
+    margin-top: 10px;
+  }
+}

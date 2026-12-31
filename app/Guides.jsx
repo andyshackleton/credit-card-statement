@@ -41,16 +41,21 @@ export function Guides() {
     <>
       <h2 id="title">Guides &amp; tools</h2>
       <p>Guides and calculators open in a new tab so you can keep your report open.</p>
-      {groups.map(([title, items]) => (
-        <div className="guideGroup" key={title}>
-          <h3>{title}</h3>
-          {items.map(([i, name, anchor]) => (
-            <a key={i} target="_blank" rel="noreferrer" href={'/guides/' + pages[i] + (anchor || '')}>
-              {name} <ExternalLink size={16} />
-            </a>
-          ))}
-        </div>
-      ))}
+      <div className="guideList">
+        <GuideGroups />
+      </div>
     </>
   );
+}
+export function GuideGroups() {
+  return groups.map(([title, items]) => (
+    <div className="guideGroup" key={title}>
+      <h3>{title}</h3>
+      {items.map(([i, name, anchor]) => (
+        <a key={i} target="_blank" rel="noreferrer" href={'/guides/' + pages[i] + (anchor || '')}>
+          {name} <ExternalLink size={16} />
+        </a>
+      ))}
+    </div>
+  ));
 }
