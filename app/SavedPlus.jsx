@@ -513,8 +513,8 @@ function PdfLink({ details }) {
 // another card's page references. My Plan always passes the latest month.
 function MonthDetails({ card, row, upload, details, choose }) {
   const [expanded, setExpanded] = useState(false);
-  if (card.id === upload?.id && (row.month === upload.month || upload.reports?.has(row.month)))
-    return <PdfLink details={() => details(row.month)} />;
+  if ((card.id === upload?.id && row.month === upload.month) || upload?.reports?.get(card.id)?.has(row.month))
+    return <PdfLink details={() => details(row.month, card.id)} />;
   return (
     <>
       <PdfLink details={() => setExpanded(true)} />
@@ -563,7 +563,7 @@ export function Member({
   const { cards, displayName } = profile;
   const [id, focus] = useState(initialCard || 0);
   const upload =
-    (report || recent) && initialCard
+    (report && initialCard) || recent
       ? { id: initialCard, month: report ? summarise(report)?.month : null, reports: recent?.reports }
       : null;
   const planCard = cards.length === 1 ? cards[0] : cards.find((c) => c.id === id);
@@ -667,8 +667,8 @@ export function Member({
             <WalletCards size={38} />
             <h2>Add your first card</h2>
             <p>
-              Select one or more monthly PDFs for the same card. Your PDFs stay on this device. We save the
-              figures encrypted so you can come back to them.
+              Select PDFs from one or more cards. We’ll group them for you to check. Your PDFs stay on this
+              device. We save the figures encrypted so you can come back to them.
             </p>
             <Button className="cta compact" onClick={add}>
               {demo ? 'Reset example' : 'Choose PDFs'}

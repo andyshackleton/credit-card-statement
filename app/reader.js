@@ -16,7 +16,7 @@ async function readPageItems(page) {
 }
 
 // Keep the existing PDF.js builds and worker on this origin. Load them only after selection.
-export async function readPDF(file, progress, existing = []) {
+export async function readPDF(file, progress, existing = [], onHeader) {
   if (file.size > 15 * 1024 * 1024 || !(file.type === 'application/pdf' || /\.pdf$/i.test(file.name)))
     throw Error('Choose a PDF of 15 MB or less.');
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -63,6 +63,7 @@ export async function readPDF(file, progress, existing = []) {
   }
   if (!pages.some((page) => page.length))
     throw Error('We couldn’t find readable text. Choose the original PDF from your card provider.');
+  onHeader?.(pages[0]);
   const report = parseStatement(pages);
   if (!hasStatementFigures(report))
     throw Error('No statement figures found. This PDF layout may not be supported yet.');

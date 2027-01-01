@@ -799,12 +799,12 @@ dialog.importDialog {
   font-weight: 600;
   margin-bottom: 12px;
 }
-.importTarget select,
+.importMonths select,
 .importMonths input[type='text'],
 .importMonths input:not([type]) {
   font-size: 16px;
 }
-.importTarget select {
+.importMonths select {
   background: white;
   color: var(--text-primary);
   border: 1px solid var(--border);
@@ -817,47 +817,88 @@ dialog.importDialog {
 .importList {
   margin-top: 14px;
   border-block: 1px solid var(--border);
-  max-height: min(365px, 40dvh);
+  max-height: min(460px, 43dvh);
   overflow: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #c5a7d8 transparent;
 }
-.importLine {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 9px 1px;
-  line-height: 1.3;
-  cursor: pointer;
-  font-size: 0.94rem;
-}
+
+.importGroup + .importGroup,
 .importLine + .importLine {
   border-top: 1px solid var(--border);
 }
-.importLine input {
-  margin: 0;
-  width: 19px;
-  height: 19px;
-  accent-color: var(--accent);
+.importGroup summary,
+.importLine {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 1px;
+  line-height: 1.35;
+  font-size: 0.94rem;
 }
-.importLine svg {
+.importGroup summary {
+  grid-template-columns: 20px minmax(0, 1fr) auto 17px;
+  cursor: pointer;
+  list-style: none;
+}
+.importGroup summary::-webkit-details-marker {
+  display: none;
+}
+.importGroup summary svg,
+.importGroup strong,
+.importGroup .importReason {
   color: var(--accent);
 }
-.importLine strong {
+.importGroup summary strong {
+  font-size: 0.82rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+}
+.importGroup[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.importGroup b,
+.importGroup p {
+  overflow-wrap: anywhere;
+}
+.importLine {
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 41%);
+  font-size: 0.88rem;
+  padding: 9px 1px;
+}
+.importGroup small {
+  display: block;
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+  margin-top: 3px;
 }
 .importLine small {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  overflow: hidden;
 }
-.importLine .importReason {
+.importLine select {
+  height: 44px;
+  padding: 5px;
+}
+.importSettings {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 14px;
+  margin-bottom: 6px;
+}
+.importSettings .importTarget:last-child {
+  margin-bottom: 0;
+}
+.importMonths .localPdfs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 16px 0 0;
+}
+.importGroup .importReason {
   white-space: normal;
   color: var(--accent);
   font-weight: 550;
@@ -866,9 +907,6 @@ dialog.importDialog {
   font-size: 0.8rem;
   color: var(--text-secondary);
   margin: 12px 0;
-}
-.importMonths .importSummary svg {
-  vertical-align: -2px;
 }
 .importButtons {
   display: flex;

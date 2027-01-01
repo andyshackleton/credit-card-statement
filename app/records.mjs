@@ -16,6 +16,22 @@ export function nickname(name) {
   return name.trim();
 }
 export function historyChange(cards, op) {
+  if (op.action === 'import' && op.groups !== undefined) {
+    const groups = op.groups;
+    if (
+      !Array.isArray(groups) ||
+      groups.length < 1 ||
+      groups.length > 20 ||
+      new Set(groups.map((g) => cardNumber(g.card))).size !== groups.length
+    )
+      throw Error('Check the selected cards.');
+    // Validate the entire change before the single versioned save. Do not
+    // allow nested operations or arbitrary fields on an imported group.
+    return groups.reduce(
+      (state, { card, rows, name }) => historyChange(state, { action: 'import', card, rows, name }),
+      cards,
+    );
+  }
   if (op.action === 'plan' || op.action === 'names') {
     const entries = op.entries;
     if (

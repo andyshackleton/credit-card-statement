@@ -51,7 +51,7 @@ const faq = [
   {
     title: 'Which PDFs can I use?',
     content:
-      'Free checks one PDF at a time. In Plus, select several months for the same card at once. Each PDF can be up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
+      'Free checks one PDF at a time. In Plus, select PDFs from several cards and months at once, then check the suggested groups. Each PDF can be up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
   },
   {
     title: 'Does my statement leave my device?',
@@ -112,8 +112,8 @@ export default function App() {
   const [batch, setBatch] = useState(null);
   const [recent, setRecent] = useState(null);
   const [dashboardKey, refreshDashboard] = useState(0);
-  function toggleDetails(open, report = data) {
-    setDetailsOpen(open ? report : null);
+  function toggleDetails(open, report = data, card = activeCard) {
+    setDetailsOpen(open ? { report, card } : null);
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
       document.getElementById(open ? 'statementDetails' : 'main')?.focus({ preventScroll: true });
@@ -375,7 +375,7 @@ export default function App() {
     setCloudError('');
     try {
       await commit(profile, 'remove', { card: id });
-      if (activeCard === id) {
+      if (activeCard === id || recent?.reports.has(id)) {
         setRecent(null);
         setCard(null);
         setData(null);
@@ -421,7 +421,7 @@ export default function App() {
     if (multiple && (!profile?.plus || files.length > 600)) {
       setError(
         profile?.plus
-          ? 'Select up to 600 PDFs for one card.'
+          ? 'Select up to 600 PDFs at a time.'
           : 'Choose one PDF at a time, or sign in to Plus to add several months.',
       );
       setModal('reader');
@@ -471,18 +471,20 @@ export default function App() {
     try {
       const updated = await commit(batch.user, 'import', values);
       if (epoch !== authEpoch.current) return;
-      const card = updated.cards.find((c) => c.id === values.card);
-      const latest = card.rows.at(-1).month;
-      dashboard('progress', reports.get(latest) ?? null, card.id);
-      const count = values.rows.length;
+      const groups = values.groups;
+      const single = reports.size === 1 ? updated.cards.find((c) => reports.has(c.id)) : null;
+      dashboard('progress', null, single?.id ?? null);
+      const count = groups.reduce((n, g) => n + g.rows.length, 0);
       setRecent({
         reports,
         message:
           'Added ' +
           count +
-          (count === 1 ? ' month' : ' months') +
+          (count === 1 ? ' statement' : ' statements') +
           ' to ' +
-          (card.name || 'Card ' + card.id) +
+          (single
+            ? single.name || 'Card ' + single.id
+            : groups.length + (groups.length === 1 ? ' card' : ' cards')) +
           (skipped ? ' · ' + skipped + ' skipped' : ''),
       });
     } finally {
@@ -651,7 +653,7 @@ export default function App() {
                 report={data}
                 recent={recent}
                 dismiss={() => setRecent((r) => r && { ...r, message: '' })}
-                details={(month) => toggleDetails(true, recent?.reports.get(month) ?? data)}
+                details={(month, id) => toggleDetails(true, recent?.reports.get(id)?.get(month) ?? data, id)}
                 manageData={manageData}
                 privacy={privacy}
                 {...{ profile, logout, remove, busy }}
@@ -685,17 +687,17 @@ export default function App() {
           </div>
           {detailsOpen && (
             <StatementDetails
-              data={detailsOpen}
+              data={detailsOpen.report}
               profile={profile}
-              cardId={activeCard}
+              cardId={detailsOpen.card}
               sync={(action, values) => commit(profile, action, values)}
               close={() => toggleDetails(false)}
-              replace={(report) => dashboard('progress', report, activeCard)}
+              replace={(report) => dashboard('progress', report, detailsOpen.card)}
               addFiles={(files) => {
-                intent.current = activeCard;
+                intent.current = detailsOpen.card;
                 parse(files);
               }}
-              choose={() => addToCard(activeCard)}
+              choose={() => addToCard(detailsOpen.card)}
               forget={() => dashboard()}
             />
           )}

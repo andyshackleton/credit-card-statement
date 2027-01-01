@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Files, LockKeyhole, AlertCircle } from 'lucide-react';
+import { ChevronDown, Files, LockKeyhole, CreditCard, AlertCircle } from 'lucide-react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
 import { readPDF } from './reader';
@@ -7,45 +7,50 @@ import { monthLabel } from './history.mjs';
 import { cardName } from './saved-plan.mjs';
 import { gbp } from './plan';
 import { nextCard } from './Member';
-import { readMonth, reviewMonths } from './import-months.mjs';
+import { readMonth } from './import-months.mjs';
+import { headerHints, suggestCards, reviewCards } from './card-groups.mjs';
+
+const countLabel = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+function hint(entries) {
+  const { name } = entries.find((i) => i.report.comparison.name)?.report.comparison || {};
+  const ending = entries.find((i) => i.ending)?.ending;
+  return [entries.find((i) => i.alias)?.alias || name, ending && '•• ' + ending].filter(Boolean).join(' ');
+}
 
 export function ImportMonths({ batch, busy, save, close }) {
   const { files, user, card, provider } = batch;
-  const cards = user.cards,
-    unused = nextCard(cards);
-  const [target, choose] = useState(card || (!cards.length ? unused : ''));
-  const [name, rename] = useState('');
-  const [items, setItems] = useState(null),
+  const cards = user.cards;
+  const [draft, setDraft] = useState(null),
     [position, step] = useState(1);
-  const [excluded, exclude] = useState(new Set());
   const [error, fail] = useState('');
   const saving = useRef(false);
   useEffect(() => {
     let stopped = false;
     async function scan() {
       const results = [];
-      // Read one PDF at a time so iPhones never decode a whole folder at once.
       for (const file of files) {
         step(results.length + 1);
-        const item = await readMonth(file, readPDF, () => {});
+        const item = await readMonth(file, readPDF, () => {}, headerHints);
         if (stopped) return;
         results.push(item);
       }
-      setItems(results.sort((a, b) => (b.row?.month ?? 0) - (a.row?.month ?? 0)));
+      setDraft(suggestCards(results, cards, card));
     }
     scan();
     return () => {
       stopped = true;
     };
-  }, [files]);
-  const selected = cards.find((c) => c.id === target);
-  if (!items)
+  }, [files, cards, card]);
+  const brand = (
+    <div className="eyebrow">
+      <Files size={17} />
+      Statement Check Plus
+    </div>
+  );
+  if (!draft)
     return (
       <div className="importMonths">
-        <div className="eyebrow">
-          <Files />
-          Statement Check Plus
-        </div>
+        {brand}
         <h2 id="title" role="status">
           Reading PDF {position} of {files.length}
         </h2>
@@ -56,25 +61,55 @@ export function ImportMonths({ batch, busy, save, close }) {
         </button>
       </div>
     );
-  const { list, rows, issue } = reviewMonths(
-    items,
-    selected?.rows,
-    excluded,
-    target === card ? provider : null,
+  const { groups, changes, bundles, issue, count, reports, omitted } = reviewCards(
+    draft,
+    cards,
+    card,
+    provider,
   );
-  const skipped = list.length - rows.length;
+  const destinations = [
+    ...cards,
+    ...groups.filter((g) => g.id > 0 && !g.saved).map((g) => ({ id: g.id, name: draft.names[g.id] })),
+  ];
+  const unused = nextCard(destinations);
+  const assigned = groups.filter((g) => g.id > 0);
+  const unresolved = groups.find((g) => g.id === 0);
+  function move(entries, value) {
+    const targets = new Map(draft.targets);
+    for (const item of entries) targets.set(item, Number(value));
+    const names = { ...draft.names };
+    for (const id of Object.keys(names)) if (![...targets.values()].includes(Number(id))) delete names[id];
+    setDraft({ ...draft, targets, names });
+    fail('');
+  }
+  function picker(entries, id, label) {
+    return (
+      <select aria-label={label} value={id} disabled={!!busy} onChange={(e) => move(entries, e.target.value)}>
+        {id === 0 && (
+          <option value="0" disabled>
+            Choose a card
+          </option>
+        )}
+        {destinations.map((c) => (
+          <option key={c.id} value={c.id}>
+            {cardName(c)}
+            {c.rows
+              ? ' · ' + monthLabel(c.rows.at(-1).month) + ' · ' + gbp(c.rows.at(-1).balance / 100)
+              : ' · New'}
+          </option>
+        ))}
+        {unused && <option value={unused}>New card</option>}
+        <option value="-1">Leave out</option>
+      </select>
+    );
+  }
   async function submit(e) {
     e.preventDefault();
-    if (saving.current || busy || !target || !rows.length || issue) return;
+    if (saving.current || busy || issue || !count) return;
     saving.current = true;
     fail('');
     try {
-      const reports = new Map(list.filter((i) => i.checked || i.matched).map((i) => [i.row.month, i.report]));
-      await save(
-        { card: target, rows, ...(!selected && name.trim() ? { name: name.trim() } : {}) },
-        reports,
-        skipped,
-      );
+      await save({ groups: changes }, reports, omitted);
     } catch (e) {
       fail(e.message);
       saving.current = false;
@@ -82,99 +117,160 @@ export function ImportMonths({ batch, busy, save, close }) {
   }
   return (
     <form className="importMonths" onSubmit={submit}>
-      <div className="eyebrow">
-        <Files size={17} />
-        Statement Check Plus
-      </div>
-      <h2 id="title">Review statements</h2>
-      <p>Choose one card for these PDFs. Untick any you want to leave out.</p>
-      <label className="importTarget">
-        Save to
-        <select
-          required
-          value={target}
-          disabled={!!busy}
-          onChange={(e) => {
-            choose(Number(e.target.value));
-            fail('');
-          }}
-        >
-          <option value="" disabled>
-            Choose a card
-          </option>
-          {cards.map((c) => (
-            <option key={c.id} value={c.id}>
-              {cardName(c)} · {monthLabel(c.rows.at(-1).month)} · {gbp(c.rows.at(-1).balance / 100)}
-            </option>
-          ))}
-          {unused && <option value={unused}>New card</option>}
-        </select>
-      </label>
-      {unused && target === unused && (
-        <Input
-          label="Card nickname (optional)"
-          placeholder={'Card ' + unused}
-          maxLength={22}
-          disabled={!!busy}
-          value={name}
-          onChange={(e) => {
-            rename(e.target.value);
-            fail('');
-          }}
-        />
-      )}
+      {brand}
+      <h2 id="title">Review your statements</h2>
+      <p>
+        {unresolved
+          ? 'Some PDFs need a card. Choose where they belong or leave them out.'
+          : assigned.length
+            ? 'Check the groups below. Expand a card to move a PDF or change where it’s saved.'
+            : 'There are no statements ready to save.'}
+      </p>
       <div className="importList" role="group" aria-label="Selected PDFs">
-        {list.map(({ name, row, note, checked, selectable, matched }, i) => (
-          <label className="importLine" key={i}>
-            {selectable ? (
-              <input
-                type="checkbox"
-                disabled={!!busy}
-                checked={checked}
-                onChange={() => {
-                  const next = new Set(excluded);
-                  if (checked) next.add(items[i]);
-                  else next.delete(items[i]);
-                  exclude(next);
-                  fail('');
-                }}
-              />
-            ) : matched ? (
-              <Check size={18} />
-            ) : (
-              <AlertCircle size={18} />
-            )}
-            <span>
-              <b>{row ? monthLabel(row.month) : 'Skipped'}</b>
-              <small title={name}>{name}</small>
-              {note && <small className="importReason">{note}</small>}
-            </span>
-            {row && <strong>{gbp(row.balance / 100)}</strong>}
-          </label>
-        ))}
+        {groups.map(({ id, entries, list, saved, error: problem, added }) => {
+          const title =
+            id === 0
+              ? 'Needs review'
+              : id === -1
+                ? 'Left out'
+                : cardName(destinations.find((c) => c.id === id));
+          const tag = id > 0 ? hint(entries) : '';
+          const first = entries.at(-1).row.month,
+            last = entries[0].row.month;
+          const range =
+            (first === last
+              ? ''
+              : (Math.floor(first / 12) === Math.floor(last / 12)
+                  ? monthLabel(first).split(' ')[0]
+                  : monthLabel(first)) + ' – ') + monthLabel(last);
+          const summary =
+            id > 0
+              ? [
+                  saved ? 'Saved card' : 'New card',
+                  tag !== title && tag,
+                  range,
+                  !tag && !saved && gbp(entries[0].row.balance / 100),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : '';
+          return (
+            <details key={id} className="importGroup" open={id === 0 || !!problem || groups.length === 1}>
+              <summary>
+                {problem ? <AlertCircle size={20} /> : <CreditCard size={20} />}
+                <span>
+                  <b>{title}</b>
+                  {summary && <small>{summary}</small>}
+                  {id > 0 && added < entries.length && (
+                    <small className="importReason">
+                      {entries.length - added} {problem ? 'to check' : 'already saved'}
+                    </small>
+                  )}
+                </span>
+                <strong>{countLabel(entries.length, 'PDF')}</strong>
+                <ChevronDown size={17} />
+              </summary>
+              {id > 0 && (
+                <div className="importSettings">
+                  <label className="importTarget">
+                    Save group to{picker(entries, id, 'Save ' + title + ' group to')}
+                  </label>
+                  {!saved && (
+                    <Input
+                      label="Card nickname (optional)"
+                      placeholder={'Card ' + id}
+                      maxLength={22}
+                      disabled={!!busy}
+                      value={draft.names[id] || ''}
+                      onChange={(e) => {
+                        setDraft({ ...draft, names: { ...draft.names, [id]: e.target.value } });
+                        fail('');
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+              {id === 0 &&
+                bundles.length > 0 &&
+                bundles.map((bundle, index) => {
+                  const label = hint(bundle) || 'Group ' + (index + 1);
+                  return (
+                    <label key={index} className="importTarget">
+                      {label} · {countLabel(bundle.length, 'PDF')} · {gbp(bundle[0].row.balance / 100)}
+                      {picker(bundle, id, 'Assign ' + label)}
+                    </label>
+                  );
+                })}
+              {id === 0 && !bundles.length && entries.length > 1 && (
+                <label className="importTarget">
+                  Assign all unmatched PDFs{picker(entries, id, 'Assign all unmatched PDFs')}
+                </label>
+              )}
+              {problem && id > 0 && (
+                <p className="error" role="alert">
+                  {problem}
+                </p>
+              )}
+              {entries.map((item, i) => (
+                <div className="importLine" key={item.report.comparison.textHash}>
+                  <span>
+                    <b>{monthLabel(item.row.month)}</b> · {gbp(item.row.balance / 100)}
+                    <small title={item.name}>{item.name}</small>
+                    {hint([item]) && <small>{hint([item])}</small>}
+                    {list[i].note && <small className="importReason">{list[i].note}</small>}
+                  </span>
+                  {picker([item], id, 'Card for ' + item.name)}
+                </div>
+              ))}
+            </details>
+          );
+        })}
+        {draft.skipped.length > 0 && (
+          <details className="importGroup" open={!groups.length}>
+            <summary>
+              <AlertCircle size={20} />
+              <b>Skipped</b>
+              <strong>{countLabel(draft.skipped.length, 'PDF')}</strong>
+              <ChevronDown size={17} />
+            </summary>
+            {draft.skipped.map(({ name, note }, i) => (
+              <p key={i}>
+                {name}
+                <br />
+                {note}
+              </p>
+            ))}
+          </details>
+        )}
       </div>
-      {(issue || error) && (
+      {error && (
         <p role="alert" className="error">
-          {error || issue}
+          {error}
         </p>
       )}
       <p className="importSummary" role="status">
-        {target
-          ? rows.length + ' selected' + (skipped ? ' · ' + skipped + ' skipped' : '')
-          : files.length + ' PDFs'}{' '}
-        · <LockKeyhole size={14} /> PDFs stay on your device
+        {unresolved
+          ? unresolved.entries.length + (unresolved.entries.length === 1 ? ' needs review' : ' need review')
+          : issue
+            ? 'Check the highlighted cards'
+            : count
+              ? countLabel(count, 'statement') +
+                (changes.length === 1 ? ' for ' : ' across ') +
+                countLabel(changes.length, 'card')
+              : 'Nothing new to save'}
+        {omitted > 0 ? ' · ' + omitted + ' skipped' : ''}
       </p>
       <div className="importButtons">
         <button className="link" type="button" disabled={!!busy} onClick={close}>
-          {rows.length ? 'Cancel' : 'Close'}
+          {count || unresolved ? 'Cancel' : 'Close'}
         </button>
-        <Button type="submit" className="cta compact" disabled={!!busy || !target || !!issue || !rows.length}>
-          {busy ||
-            (target && rows.length
-              ? 'Save ' + rows.length + (rows.length === 1 ? ' month' : ' months')
-              : 'Save statements')}
+        <Button type="submit" className="cta compact" disabled={!!busy || !!issue || !count}>
+          {busy || (count ? 'Save ' + countLabel(count, 'statement') : 'Save statements')}
         </Button>
       </div>
+      <p className="localPdfs">
+        <LockKeyhole size={14} /> PDFs stay on this device
+      </p>
     </form>
   );
 }

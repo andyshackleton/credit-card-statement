@@ -1,14 +1,17 @@
 import { combine, monthLabel, summarise } from './history.mjs';
 
 // Only the selected monthly rows cross the account API boundary.
-export async function readMonth(file, readPDF, progress) {
+export async function readMonth(file, readPDF, progress, headerHints) {
   const name = file.name;
   try {
-    const report = await readPDF(file, progress);
+    let hints;
+    const report = await readPDF(file, progress, [], (lines) => {
+      hints = headerHints?.(lines);
+    });
     const row = summarise(report);
     if (!row) return { name, error: 'Check the date and balance.' };
     if (report.conflicts.length) return { name, error: 'Conflicting figures. Check this PDF separately.' };
-    return { name, row: combine([], [row])[0], report };
+    return { name, row: combine([], [row])[0], report, ...hints };
   } catch (e) {
     return {
       name,

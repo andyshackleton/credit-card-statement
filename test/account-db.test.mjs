@@ -162,6 +162,17 @@ test(
     const cleared = await run('remove', { card: 1, version: 6 });
     assert.deepEqual(cleared.cards, []);
     assert.equal(cleared.target, undefined);
+    const groups = [1, 2, 3].map((card) => ({ card, rows: [{ ...row, balance: card * 1000 }] }));
+    await assert.rejects(
+      run('import', { version: cleared.version, groups: [...groups, { card: 4, rows: [] }] }),
+      { status: 400 },
+    );
+    assert.deepEqual((await run('status')).cards, []);
+    const imported = await run('import', { version: cleared.version, groups });
+    assert.equal(imported.version, cleared.version + 1);
+    assert.equal(imported.cards.length, 3);
+    await assert.rejects(run('import', { version: cleared.version, groups }), { status: 409 });
+    assert.deepEqual((await run('status')).cards, imported.cards);
     await run('logout');
     await assert.rejects(run('status'), { status: 401 });
   },
