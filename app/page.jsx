@@ -22,7 +22,7 @@ import { example } from './sample.mjs';
 import { readPDF } from './reader';
 import { Illustration } from './illustration';
 import { Journey, initialModel } from './Journey';
-import Report from './Report';
+import Report, { StatementDetails } from './Report';
 import './style.css';
 import './journey.css';
 import './editions.css';
@@ -107,6 +107,22 @@ export default function App() {
   // Keep it separate from the open report so an upgrade cannot save a closed one.
   const [freeReport, setFreeReport] = useState(null);
   const [planDraft, setPlanDraft] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dashboardKey, refreshDashboard] = useState(0);
+  function toggleDetails(open) {
+    setDetailsOpen(open);
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.getElementById(open ? 'statementDetails' : 'main')?.focus({ preventScroll: true });
+    });
+  }
+  function dashboard(view = 'progress', report = null, card = null) {
+    setMemberView(view);
+    setCard(card);
+    refreshDashboard((n) => n + 1);
+    go('member');
+    setData(report);
+  }
   const canResume = !!freeReport && !!profile?.guard && !profile.plus && freeReport.guard === profile.guard;
   function clearFreeReport() {
     setFreeReport(null);
@@ -126,10 +142,7 @@ export default function App() {
         return;
       }
       setProfile(current);
-      setCard(null);
-      setReportPlus(false);
-      setData(freeReport.data);
-      go(where);
+      dashboard(where === 'repayments' ? 'plan' : 'progress', freeReport.data);
     } catch (e) {
       if (epoch === authEpoch.current) setCloudError(e.message);
     } finally {
@@ -232,6 +245,7 @@ export default function App() {
   }, [home]);
   function go(next, id) {
     closeModal();
+    setDetailsOpen(false);
     setPage(next);
     if (next === 'home' || next === 'account' || next === 'member') setData(null);
     requestAnimationFrame(() => {
@@ -276,7 +290,7 @@ export default function App() {
       setModal('verify');
       return;
     }
-    go('member');
+    dashboard('progress');
   }
   function addToCard(id) {
     intent.current = id;
@@ -286,10 +300,11 @@ export default function App() {
     visitEnds.current = started + 12 * 60 * 60 * 1000;
     setMemberView('progress');
     clearFreeReport();
-    if (data && data !== example) {
-      setData(null);
-      setPage('member');
-    }
+    setDetailsOpen(false);
+    setCard(null);
+    setData(null);
+    setPage('member');
+    refreshDashboard((n) => n + 1);
     visitEmail.current = email;
     authEpoch.current++;
     setProfile(user);
@@ -354,6 +369,11 @@ export default function App() {
     setCloudError('');
     try {
       await commit(profile, 'remove', { card: id });
+      if (activeCard === id) {
+        setCard(null);
+        setData(null);
+        setDetailsOpen(false);
+      }
       return true;
     } catch (e) {
       setCloudError(e.message);
@@ -380,10 +400,8 @@ export default function App() {
           id = nextCard(current.cards);
           await commit(current, 'add', { row, card: id });
         }
-        setCard(id);
-        setReportPlus(true);
-      }
-      closeModal();
+        dashboard('progress', data, id);
+      } else dashboard();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -470,16 +488,7 @@ export default function App() {
       }
       if (epoch !== authEpoch.current) return;
       if (!user.plus) setFreeReport({ guard: user.guard, data: d });
-      setCard(savedCard);
-      setReportPlus(user.plus);
-      setData(d);
-      go(
-        destination.current === 'repayments'
-          ? 'repayments'
-          : user.plus && destination.current === 'cards'
-            ? 'cards'
-            : 'overview',
-      );
+      dashboard(destination.current === 'repayments' ? 'plan' : 'progress', d, savedCard);
     } catch (e) {
       if (epoch !== authEpoch.current) return;
       setError(
@@ -499,10 +508,9 @@ export default function App() {
     guides = () => setModal('guides'),
     help = () => go('home', 'faq'),
     navigate = (tab) => {
-      if (profile?.plus) {
-        setMemberView(tab);
-        go('member');
-      } else jump(tab);
+      if (!profile) return jump(tab);
+      if (canResume) return resumeFree(tab === 'plan' ? 'repayments' : 'overview');
+      dashboard(tab);
     },
     progress = () => navigate('progress'),
     repay = () => navigate('plan');
@@ -550,7 +558,7 @@ export default function App() {
   );
   return (
     <>
-      <a className="skip" href="#main">
+      <a className="skip" href={detailsOpen && data ? '#statementDetails' : '#main'}>
         Skip to content
       </a>
       <input
@@ -568,36 +576,59 @@ export default function App() {
         <WorkspaceExample exit={() => walkthrough('home')} />
       ) : page === 'account' ? (
         <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
-      ) : page === 'member' && profile && !profile.plus ? (
-        <div className="accountPreview">
-          <FreeDashboard
-            profile={profile}
-            manageData={manageData}
-            privacy={privacy}
-            choose={() => addToCard(null)}
-            resume={canResume ? resumeFree : null}
-            clearReport={clearFreeReport}
-            upgrade={invite}
-            exit={() => go('home')}
-            guides={guides}
-            logout={logout}
-            busy={busy}
-            error={cloudError}
-          />
-        </div>
       ) : page === 'member' && profile ? (
-        <div className="accountPreview">
-          <Member
-            initialView={memberView}
-            manageData={manageData}
-            privacy={privacy}
-            {...{ profile, logout, remove, busy }}
-            save={(action, values) => commit(profile, action, values)}
-            choose={addToCard}
-            error={cloudError}
-            back={() => go('home')}
-          />
-        </div>
+        <>
+          <div className="accountPreview" hidden={detailsOpen && !!data} key={dashboardKey}>
+            {profile.plus ? (
+              <Member
+                initialView={memberView}
+                initialCard={activeCard}
+                report={data}
+                details={() => toggleDetails(true)}
+                manageData={manageData}
+                privacy={privacy}
+                {...{ profile, logout, remove, busy }}
+                save={(action, values) => commit(profile, action, values)}
+                choose={addToCard}
+                error={cloudError}
+                back={() => go('home')}
+              />
+            ) : (
+              <FreeDashboard
+                profile={profile}
+                initialView={memberView}
+                report={canResume ? data : null}
+                details={() => toggleDetails(true)}
+                draft={planDraft}
+                onDraft={setPlanDraft}
+                closeReport={() => dashboard()}
+                manageData={manageData}
+                privacy={privacy}
+                choose={() => addToCard(null)}
+                resume={canResume ? resumeFree : null}
+                clearReport={clearFreeReport}
+                upgrade={invite}
+                exit={() => go('home')}
+                guides={guides}
+                logout={logout}
+                busy={busy}
+                error={cloudError}
+              />
+            )}
+          </div>
+          {detailsOpen && data && (
+            <StatementDetails
+              data={data}
+              profile={profile}
+              cardId={activeCard}
+              sync={(action, values) => commit(profile, action, values)}
+              close={() => toggleDetails(false)}
+              replace={(report) => dashboard('progress', report, activeCard)}
+              choose={() => addToCard(activeCard)}
+              forget={() => dashboard()}
+            />
+          )}
+        </>
       ) : (
         <>
           <header className="wrap top">
@@ -803,13 +834,6 @@ export default function App() {
             </>
           ) : (
             <Report
-              profile={data === example ? null : profile}
-              draft={canResume && data === freeReport.data ? planDraft : null}
-              onDraft={canResume && data === freeReport.data ? setPlanDraft : undefined}
-              cardId={activeCard}
-              sync={(action, values) => commit(profile, action, values)}
-              account={openAccount}
-              upgrade={invite}
               initialPlus={reportPlus}
               explorePlus={() => switchTier(true, 'progress')}
               key={(data.comparison?.textHash ?? 'example') + reportPlus + (activeCard ?? '')}

@@ -26,7 +26,7 @@ import { CardIcon, Change, MetricSelect, StatementSummary } from './StatementOve
 import { CardFacts } from './CardFacts';
 import { savedFacts } from './card-facts.mjs';
 import { totals } from './records.mjs';
-import { monthLabel } from './history.mjs';
+import { monthLabel, summarise } from './history.mjs';
 import { dayLabel } from './reminders.mjs';
 import { gbp } from './plan';
 import { cardName, monthName, pounds, combinedPlan, forecast } from './saved-plan.mjs';
@@ -66,8 +66,8 @@ function Breakdown({ row }) {
   );
 }
 
-function Progress({ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose }) {
-  const [selected, setSelected] = useState(null),
+function Progress({ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose, upload, details }) {
+  const [selected, setSelected] = useState(upload ? { id, month: upload.month } : null),
     [metric, setMetric] = useState('closing');
   const panel = useRef(null);
   const card = cards.length === 1 ? cards[0] : cards.find((c) => c.id === id);
@@ -144,6 +144,12 @@ function Progress({ cards, id, focus, demo, open, close, popup, ledger, showPlan
               )}
               <MetricSelect {...{ metric, setMetric }} />
             </div>
+          )}
+          {!demo && card && <MonthDetails {...{ card, row, upload, details, choose }} />}
+          {card && row.month !== rows.at(-1).month && (
+            <p className="dashboardNote">
+              My Plan uses {monthName(rows.at(-1).month)}, the latest statement for this card.
+            </p>
           )}
           {!card && rows.at(-1)?.month !== newest && (
             <p className="savedNote">
@@ -491,7 +497,51 @@ function Account({ data, profile, save, close, remove, back, busy, error }) {
   );
 }
 
+function PdfLink({ details }) {
+  return (
+    <button className="link pdfLink" onClick={details}>
+      <FileText size={16} />
+      View statement details
+      <ChevronRight size={16} />
+    </button>
+  );
+}
+
+// A saved month can be inspected without keeping the PDF or mixing up
+// another card's page references. My Plan always passes the latest month.
+function MonthDetails({ card, row, upload, details, choose }) {
+  const [expanded, setExpanded] = useState(false);
+  if (card.id === upload?.id && row.month === upload.month) return <PdfLink details={details} />;
+  return (
+    <>
+      <PdfLink details={() => setExpanded(true)} />
+      {expanded && (
+        <Popup title={monthName(row.month)} close={() => setExpanded(false)}>
+          <p>{cardName(card)} · Saved figures</p>
+          <Breakdown row={row} />
+          <p className="dashboardNote">
+            Your PDF stays on your device. Choose this statement again for page references, downloads and
+            extra tools.
+          </p>
+          <Button
+            className="cta compact"
+            onClick={() => {
+              setExpanded(false);
+              choose(card.id);
+            }}
+          >
+            Choose original PDF
+          </Button>
+        </Popup>
+      )}
+    </>
+  );
+}
+
 export function Member({
+  initialCard,
+  report,
+  details,
   profile,
   save,
   logout,
@@ -506,8 +556,10 @@ export function Member({
   demo = false,
 }) {
   const { cards, displayName } = profile;
-  const [id, focus] = useState(0);
-  const selectedCard = cards.length > 1 ? cards.find((c) => c.id === id) : null;
+  const [id, focus] = useState(initialCard || 0);
+  const upload = report && initialCard ? { id: initialCard, month: summarise(report)?.month } : null;
+  const planCard = cards.length === 1 ? cards[0] : cards.find((c) => c.id === id);
+  const selectedCard = cards.length > 1 ? planCard : null;
   const [view, setView] = useState(initialView || 'progress'),
     [popup, open] = useState('');
   const total = cards.reduce((sum, c) => sum + c.rows.length, 0);
@@ -583,6 +635,16 @@ export function Member({
             {error}
           </p>
         )}
+        {report && (!upload || report.conflicts.length > 0) && (
+          <section className="pane partialStatement" role="alert">
+            <p>
+              {!upload
+                ? 'We couldn’t save this PDF. Check the statement date and balance. The dashboard only includes saved statements.'
+                : 'We found conflicting figures in the last PDF. Check them against your statement.'}
+            </p>
+            <PdfLink details={details} />
+          </section>
+        )}
         {!total ? (
           <section className="pane savedEmpty">
             <WalletCards size={38} />
@@ -604,7 +666,9 @@ export function Member({
                 save={(values) => save('reminder', values)}
                 disabled={!!busy}
               />
-              <Progress {...{ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose }} />
+              <Progress
+                {...{ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose, upload, details }}
+              />
             </div>
             <div hidden={view !== 'plan'}>
               <SavedPlan
@@ -616,6 +680,9 @@ export function Member({
                 save={save}
                 busy={busy}
               />
+              {!demo && planCard && (
+                <MonthDetails card={planCard} row={planCard.rows.at(-1)} {...{ upload, details, choose }} />
+              )}
             </div>
           </>
         )}

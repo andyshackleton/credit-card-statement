@@ -9,9 +9,12 @@ import { readPDF } from './reader';
 import { combine, summarise, monthLabel, protect, unlock, totalFor, maxFileBytes } from './history.mjs';
 
 const figure = (pence) => (pence == null ? '—' : gbp(pence / 100, true));
-export function BalanceChart({ rows, cardDetails = false, combined = false }) {
-  const [selected, setSelected] = useState(null);
-  const [offset, setOffset] = useState(0);
+export function BalanceChart({ rows, initialMonth, cardDetails = false, combined = false }) {
+  const [selected, setSelected] = useState(initialMonth);
+  const [offset, setOffset] = useState(() => {
+    const index = rows.findIndex((r) => r.month === initialMonth);
+    return index < 0 ? 0 : Math.max(0, rows.length - index - 6);
+  });
   const end = Math.max(1, rows.length - offset);
   const page = rows.slice(Math.max(0, end - 6), end);
   const active = page.find((row) => row.month === selected) ?? page.at(-1);
@@ -140,7 +143,7 @@ export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
         );
       const next = combine(rows, [row]);
       await update(next);
-      if (row.month > (summarise(data)?.month ?? 0)) replace(report);
+      replace(report);
       setNote(monthLabel(row.month) + ' saved.');
     } catch (e) {
       setError(
@@ -234,7 +237,7 @@ export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
             {interest !== null ? ' · ' + gbp(interest, true) + ' interest across these statements' : ''}.
           </p>
           {gap && <p role="status">There are gaps in this history. Totals only include the months shown.</p>}
-          <BalanceChart key={rows.length} rows={rows} />
+          <BalanceChart key={rows.length} rows={rows} initialMonth={summarise(data)?.month} />
           <details>
             <summary>View all figures or remove a month</summary>
             <div className="monthScroll" tabIndex={0}>

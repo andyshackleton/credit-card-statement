@@ -1,3 +1,4 @@
+import { freeStatement } from './free-statement.mjs';
 import { DataLink, DataControls } from './DataControls';
 import { Trend, Popup, Brand } from './AccountUI';
 import { useState, useRef } from 'react';
@@ -53,6 +54,7 @@ function StatementRows({ row }) {
         ['Opening balance', money(row.opening)],
         ['Spending after refunds', '+' + gbp(row.spent, true)],
         ['Interest', '+' + gbp(row.charges, true)],
+        ...(row.fees > 0 ? [[row.otherCharges ? 'Other charges' : 'Fees', '+' + gbp(row.fees, true)]] : []),
         ['Payments', '−' + money(row.paid)],
         ['Closing balance', money(row.closing)],
       ].map(([name, value]) => (
@@ -837,6 +839,12 @@ function DemoCode({ code, confirm }) {
   );
 }
 export function FreeDashboard({
+  initialView,
+  report,
+  details,
+  draft,
+  onDraft,
+  closeReport,
   manageData,
   demoUploads,
   recordUpload,
@@ -855,6 +863,9 @@ export function FreeDashboard({
   error,
 }) {
   const demo = !profile;
+  const checked = report ? freeStatement(report) : null;
+  const real = !!checked;
+
   function ask(code) {
     if (code === (active ?? closed)) return review(code);
     pick(Math.floor(code / months.length));
@@ -867,19 +878,26 @@ export function FreeDashboard({
   const [active, select] = useState(demo ? used.at(-1) : undefined);
   const [closed, setClosed] = useState(null);
   function closeStatement() {
+    if (real) return closeReport();
     setClosed(active);
     select(undefined);
     jump('progress');
   }
-  const [view, show] = useState('progress');
-  const [amount, payment] = useState(
+  const [view, show] = useState(initialView || 'progress');
+  const [exampleAmount, changeExample] = useState(
     String(active == null ? 350 : cards[Math.floor(active / months.length)][active % months.length].paid),
   );
+  const amount = real ? (draft ?? checked.start) : exampleAmount;
+  const payment = real ? onDraft : changeExample;
   const left = demo ? allowance - used.length : profile.left;
   const current = active ?? closed ?? 5;
   const c = Math.floor(current / months.length);
   const m = current % months.length;
-  const row = cards[c][m];
+  const row = real ? checked.row : cards[c][m];
+  const periodName = real ? checked.period : label(m);
+  const cardName = real ? 'Statement' : names[c];
+  const noReport = !demo && !real && active == null;
+  const sample = !real && active == null;
   const reset = demo ? '1 January 2027' : profile.reset;
   function jump(to) {
     show(to);
@@ -902,21 +920,20 @@ export function FreeDashboard({
     open('pick');
   }
   const compare = () => {
-    if (active == null && resume) return resume('repayments');
+    if (!real && active == null && resume) return resume('repayments');
     if (active == null && closed != null) select(closed);
     jump('plan');
   };
-  const progress = () => jump('progress');
+  const progress = () => (!real && resume ? resume() : jump('progress'));
   const menu = () => open('menu');
   const tabs = [
     ['My Progress', ChartSpline, progress, 'progress'],
     ['My Plan', CalendarDays, compare, 'plan'],
   ];
-  const base = simulate([row], [row.paid], m);
+  const base = real ? checked.estimate(row.paid) : simulate([row], [row.paid], m);
   const valid =
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
-  const estimate = valid && simulate([row], [Number(amount)], m);
-  const sample = active == null;
+  const estimate = valid && (real ? checked.estimate(amount) : simulate([row], [Number(amount)], m));
   const reopenPDF = !demo && !resume && profile.uploads > 0 && closed == null;
   const retained = !!resume || closed != null;
   const canReopen = retained || reopenPDF;
@@ -955,6 +972,7 @@ export function FreeDashboard({
     </div>
   );
   const accountOptions = [
+    ...(real ? [['View statement details', FileText, details]] : []),
     ['Your data', FileText, () => open('data')],
     ['Guides & tools', BookOpen, guides],
     ...(demo || profile.canEnable ? [[offer, WalletCards, upgrade]] : []),
@@ -1019,10 +1037,14 @@ export function FreeDashboard({
             ) : (
               <p className="statementSub">
                 {view === 'plan'
-                  ? names[c] + ' · ' + label(m)
-                  : demo
-                    ? 'Sample · ' + left + ' of 3 left'
-                    : 'Free · Example figures'}
+                  ? noReport
+                    ? 'Check a statement to explore payments.'
+                    : cardName + ' · ' + periodName
+                  : real
+                    ? 'Free · ' + left + ' of 3 checks left'
+                    : demo
+                      ? 'Sample · ' + left + ' of 3 left'
+                      : 'Free · Example figures'}
               </p>
             )}
           </div>
@@ -1071,7 +1093,27 @@ export function FreeDashboard({
           </section>
         )}
         {sample && view === 'progress' && allowanceInfo}
-        {sample && view === 'progress' ? (
+        {noReport && view === 'plan' ? (
+          <section className="pane savedEmpty">
+            <CalendarDays size={32} />
+            <h2>Explore your monthly payments</h2>
+            <p>
+              Choose your statement to see how changing the payment could affect the finish date and interest.
+            </p>
+            <Button className="cta compact" onClick={add}>
+              {action}
+            </Button>
+            <button
+              className="link"
+              onClick={() => {
+                review(5);
+                jump('plan');
+              }}
+            >
+              Try a sample plan
+            </button>
+          </section>
+        ) : sample && view === 'progress' ? (
           retained ? null : (
             <div className="accountGrid freeStart">
               <section className="pane">
@@ -1107,7 +1149,17 @@ export function FreeDashboard({
                 <p>
                   Explore monthly payments and see how the estimated finish date and total interest change.
                 </p>
-                <button className="link" onClick={compare}>
+                <button
+                  className="link"
+                  onClick={
+                    demo
+                      ? compare
+                      : () => {
+                          review(5);
+                          jump('plan');
+                        }
+                  }
+                >
                   Try a sample plan <ArrowRight size={16} />
                 </button>
               </section>
@@ -1117,30 +1169,59 @@ export function FreeDashboard({
           <>
             {view === 'progress' ? (
               <div className="accountGrid statementGrid">
-                <StatementOverview
-                  key={active}
-                  row={row}
-                  name={names[c]}
-                  card={c}
-                  period={label(m)}
-                  plan={compare}
-                />
-                <div className="freeSecondary">
-                  <CardFacts facts={sampleFacts(c, m)} />
-                  <section className="pane freeFigures">
-                    <div className="spread">
-                      <h2>Statement breakdown</h2>
-                      <FileText size={19} />
-                    </div>
-                    <StatementRows row={row} />
+                {real && !checked.movement ? (
+                  <section className="pane partialStatement">
+                    <h2>{periodName}</h2>
+                    <p>Closing balance</p>
+                    <strong>{row.closing == null ? 'Unavailable' : money(row.closing)}</strong>
+                    <p>
+                      {report.conflicts.length
+                        ? 'Some figures conflict. Check them against your original PDF.'
+                        : 'There isn’t enough information for a full breakdown. Check the figures we found.'}
+                    </p>
+                    <button className="link" onClick={details}>
+                      View statement details <ChevronRight size={16} />
+                    </button>
                   </section>
+                ) : (
+                  <StatementOverview
+                    key={active}
+                    row={row}
+                    name={cardName}
+                    card={c}
+                    period={periodName}
+                    plan={compare}
+                  />
+                )}
+                <div className="freeSecondary">
+                  <CardFacts facts={real ? checked.facts : sampleFacts(c, m)} />
+                  {(!real || checked.movement) && (
+                    <section className="pane freeFigures">
+                      <div className="spread">
+                        <h2>Statement breakdown</h2>
+                        <FileText size={19} />
+                      </div>
+                      <StatementRows row={row} />
+                      {real && (
+                        <button className="link pdfLink" onClick={details}>
+                          View statement details <ChevronRight size={16} />
+                        </button>
+                      )}
+                    </section>
+                  )}
                   <section className="pane planShortcut freeNext">
                     <div>
                       <h2>My Plan</h2>
-                      <p>
-                        At {money(row.paid)} a month, the estimated finish is <b>{base.finish}</b>.
-                      </p>
-                      <small>At {row.rate}% annual interest, with no new spending or fees.</small>
+                      {base ? (
+                        <>
+                          <p>
+                            At {money(row.paid)} a month, the estimated finish is <b>{base.finish}</b>.
+                          </p>
+                          <small>At {row.rate}% annual interest, with no new spending or fees.</small>
+                        </>
+                      ) : (
+                        <p>{checked?.unavailable || 'Enter a monthly payment to explore a finish date.'}</p>
+                      )}
                     </div>
                     <Button className="alt compact" variant="secondary" onClick={compare}>
                       Compare payments <ArrowRight size={17} />
@@ -1148,12 +1229,20 @@ export function FreeDashboard({
                   </section>
                 </div>
               </div>
+            ) : checked?.unavailable ? (
+              <section className="pane savedEmpty">
+                <h2>Repayment comparison unavailable</h2>
+                <p>{checked.unavailable}</p>
+                <button className="link" onClick={details}>
+                  View statement details <ChevronRight size={16} />
+                </button>
+              </section>
             ) : (
               <div className="accountGrid planGrid freeScenario">
                 <section className="pane">
                   <h2>What if I paid more or less?</h2>
                   <p>
-                    Sample balance of {money(row.closing)} at {row.rate}% a year.
+                    {real ? 'Statement' : 'Sample'} balance of {money(row.closing)} at {row.rate}% a year.
                   </p>
                   <Input
                     label="Monthly payment (£)"
@@ -1172,7 +1261,7 @@ export function FreeDashboard({
                     type="range"
                     min={row.minimum}
                     max={row.closing}
-                    step="1"
+                    step="0.01"
                     value={valid ? Number(amount) : row.minimum}
                     onChange={(e) => payment(e.target.value)}
                   />
@@ -1180,12 +1269,19 @@ export function FreeDashboard({
                     <span>{money(row.minimum)}</span>
                     <span>{money(row.closing)}</span>
                   </div>
-                  <button className="link" onClick={() => payment(String(row.paid))}>
-                    <RotateCcw size={16} />
-                    Reset to {money(row.paid)}
-                  </button>
+                  {base && (
+                    <button className="link" onClick={() => payment(String(row.paid))}>
+                      <RotateCcw size={16} />
+                      Reset to {money(row.paid)}
+                    </button>
+                  )}
                   <p className="finePrint">
-                    This assumes fixed monthly payments and no new spending or fees. This example isn’t saved.
+                    This assumes fixed monthly payments and no new spending or fees.{' '}
+                    {real
+                      ? base
+                        ? 'The starting amount is your last payment. Change it to explore other amounts.'
+                        : 'Choose a monthly payment to see an estimate.'
+                      : 'This example isn’t saved.'}
                   </p>
                 </section>
                 <section className="pane forecastPanel">
@@ -1201,16 +1297,41 @@ export function FreeDashboard({
                       </>
                     ) : (
                       <p>
-                        Enter between {money(row.minimum)} and {money(row.closing)}.
+                        {valid ? (
+                          'That amount doesn’t clear the balance within the estimate period.'
+                        ) : (
+                          <>
+                            Enter between {money(row.minimum)} and {money(row.closing)}.
+                          </>
+                        )}
                       </p>
                     )}
                   </div>
-                  {estimate && <Chart a={base} b={estimate} base={row.paid} pay={Number(amount)} />}
+                  {estimate && (
+                    <Chart
+                      a={base || estimate}
+                      b={estimate}
+                      base={base ? row.paid : Number(amount)}
+                      pay={Number(amount)}
+                    />
+                  )}
                 </section>
               </div>
             )}
+            {real && (
+              <p className="dashboardNote">
+                Check the figures against your PDF. Estimates are for comparison only. Changes stay in this
+                tab.
+              </p>
+            )}
             <div className="statementUsage">
               {allowanceInfo}
+              {real && view === 'plan' && !checked.unavailable && (
+                <button className="link" onClick={details}>
+                  <FileText size={16} />
+                  View statement details
+                </button>
+              )}
               {!sample && (
                 <button className="link" onClick={closeStatement}>
                   <X size={16} />
@@ -1230,7 +1351,7 @@ export function FreeDashboard({
           </button>
           {(demo || profile.canEnable) && (
             <button className="link" onClick={upgrade}>
-              Track multiple cards with Plus <ArrowRight size={16} />
+              {demo ? 'Track multiple cards with Plus' : 'Try Plus'} <ArrowRight size={16} />
             </button>
           )}
           {privacy && (

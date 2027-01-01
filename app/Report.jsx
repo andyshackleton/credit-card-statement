@@ -2,7 +2,7 @@ import { Movement } from './Movement';
 import { StatementOverview } from './StatementOverview';
 import { statementView } from './statement-view.mjs';
 import { Purchase, StatementNumbers } from './Details';
-import { PaymentAlerts } from './PaymentAlerts';
+import { Brand } from './AccountUI';
 import { CardFacts } from './CardFacts';
 import { statementFacts } from './card-facts.mjs';
 import { labels, exportData } from './report-data.mjs';
@@ -226,23 +226,9 @@ function SaveReport({ data, dialogRef: ref }) {
     </>
   );
 }
-export default function Report({
-  data: initialData,
-  draft,
-  onDraft,
-  page,
-  navigate,
-  choose,
-  guides,
-  initialPlus,
-  profile,
-  cardId,
-  sync,
-  account,
-  upgrade,
-  explorePlus,
-}) {
-  const [data, setData] = useState(initialData);
+export function StatementDetails({ data, profile, cardId, sync, close, replace, choose, forget }) {
+  const saveDialog = useRef(null);
+  const [single, setSingle] = useState(null);
   const stored = profile?.cards?.find((c) => c.id === cardId);
   const rows = stored?.rows ?? [];
   const saved = stored?.payment ?? null;
@@ -254,7 +240,7 @@ export default function Report({
     fail('');
     try {
       await sync('edit', { card: cardId, rows: next, payment });
-      if (payment !== saved) setRevision((n) => n + 1);
+      if (!next.some((row) => row.month === summarise(data)?.month)) forget();
     } catch (e) {
       fail(e.message);
       throw e;
@@ -267,24 +253,101 @@ export default function Report({
     if (!row || !id) throw Error('Choose a statement with a clear date, balance and an available card.');
     await sync('add', { row, card: id });
   }
-  const [plus, setPlus] = useState(initialPlus);
 
-  const [revision, setRevision] = useState(0);
-  function replace(report) {
-    setSingle(null);
-    setData(report);
-  }
+  return (
+    <>
+      <header className="wrap top">
+        <Brand exit={close} />
+        <button className="link" onClick={close} disabled={saving}>
+          Back to dashboard <X size={18} />
+        </button>
+      </header>
+      <main id="statementDetails" tabIndex={-1} className="wrap report pdfDetails">
+        <div className="spread reportTop">
+          <div>
+            <h1>Statement details</h1>
+            <p className="statementDate">
+              {[stored && (stored.name || 'Card ' + cardId), data.metrics.statementDate?.value]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+          <SaveReport data={data} dialogRef={saveDialog} />
+        </div>
+        <p className="notice">
+          Check the figures and page references against your PDF. These details stay in this tab. Estimates
+          are for comparison only.
+        </p>
+        {data.conflicts.length > 0 && (
+          <p className="conflict" role="alert">
+            Check your statement. We found different values for{' '}
+            {data.conflicts
+              .map((key) =>
+                (
+                  ({ opening: 'previous balance', payment: 'payments received', rates: 'annual rates' })[
+                    key
+                  ] ||
+                  labels[key] ||
+                  key
+                ).toLowerCase(),
+              )
+              .join(', ')}
+            .
+          </p>
+        )}
+
+        <Figures data={data} />
+        {syncError && (
+          <p className="error" role="alert">
+            {syncError}
+          </p>
+        )}
+        {stored && (
+          <details className="pdfTool">
+            <summary>Manage saved months and backups</summary>
+            <HistoryPanel
+              data={data}
+              replace={replace}
+              rows={rows}
+              update={persist}
+              syncing={saving}
+              saved={saved}
+            />
+          </details>
+        )}
+        <details className="pdfTool">
+          <summary>More repayment tools</summary>
+          <Plan data={data} onEstimate={setSingle} standalone initialExtra={0} saved={saved} />
+          {profile.plus && (
+            <Multi
+              saveCard={addCard}
+              available={profile.cards}
+              primaryCard={cardId}
+              single={single}
+              data={data}
+              choose={choose}
+            />
+          )}
+        </details>
+        <Purchase data={data} />
+        <button className="link pdfLink" onClick={close} disabled={saving}>
+          Back to dashboard
+        </button>
+      </main>
+    </>
+  );
+}
+
+// Public sample report. Signed-in statements enter the account dashboards.
+export default function Report({ data, page, navigate, choose, guides, initialPlus, explorePlus }) {
+  const [plus, setPlus] = useState(initialPlus);
   function compareCards() {
-    if (data !== example && !profile?.plus) {
-      upgrade();
-      return;
-    }
     setPlus(true);
     navigate('cards');
   }
   const saveDialog = useRef(null);
   const [single, setSingle] = useState(null);
-  const sample = data === example;
+
   const plan = page !== 'overview',
     multi = page === 'cards';
   const singleView = !plus ? statementView(data) : null;
@@ -302,11 +365,7 @@ export default function Report({
                 My <em>{plan ? 'Plan' : 'Progress'}</em>
               </h1>
               <p className="statementSub">
-                {plan
-                  ? (sample ? 'Sample' : 'Statement') + ' · ' + gbp(singleView.closing) + ' balance'
-                  : sample
-                    ? 'Free · Sample statement'
-                    : profile?.left + ' of 3 checks left this month'}
+                {plan ? 'Sample' + ' · ' + gbp(singleView.closing) + ' balance' : 'Free · Sample statement'}
               </p>
             </div>
           ) : (
@@ -314,7 +373,7 @@ export default function Report({
               <div className="eyebrow">
                 <FileCheck2 />
                 {plus ? 'Statement Check Plus · Preview' : 'Statement Check Free'}
-                {sample ? ' · Sample' : ''}
+                {' · Sample'}
               </div>
               <h1>
                 {multi
@@ -344,7 +403,7 @@ export default function Report({
             </div>
           )}
           <div className="reportTools">
-            {sample && !singleView && (
+            {!singleView && (
               <Button className="cta compact own" onClick={choose}>
                 <FolderOpen size={17} />
                 {multi ? 'Choose first PDF' : 'Use my statement'}
@@ -365,66 +424,13 @@ export default function Report({
             </button>
           ))}
         </nav>
-        {!sample && !singleView && (
-          <div className="cloudInfo">
-            <span role="status">
-              {syncError ||
-                (saving
-                  ? 'Saving changes…'
-                  : profile?.plus
-                    ? stored
-                      ? (stored.name || 'Card ' + cardId) + ' · Monthly figures saved automatically'
-                      : 'No history saved. Check the date and balance in your PDF.'
-                    : profile?.left + ' of 3 checks left this month')}
-            </span>
-            <button className="link" onClick={account}>
-              My account
-            </button>
-          </div>
-        )}
-        {!plan && plus && profile?.plus && (
-          <PaymentAlerts
-            cards={profile.cards}
-            save={(settings) => sync('reminder', settings)}
-            disabled={saving}
-          />
-        )}
-        <div hidden={plan}>
-          {plus && !sample && (
-            <HistoryPanel
-              data={data}
-              replace={replace}
-              rows={rows}
-              update={persist}
-              syncing={saving}
-              saved={saved}
-            />
-          )}
-        </div>
-        {data.conflicts.length > 0 && (
-          <p className="conflict" role="alert">
-            Check your statement. We found different values for{' '}
-            {data.conflicts
-              .map((key) =>
-                (
-                  ({ opening: 'previous balance', payment: 'payments received', rates: 'annual rates' })[
-                    key
-                  ] ||
-                  labels[key] ||
-                  key
-                ).toLowerCase(),
-              )
-              .join(', ')}
-            .
-          </p>
-        )}
         <div hidden={plan}>
           <Figures data={data} single={singleView} plan={() => navigate('repayments')} />
           <div className="actions">
             {singleView ? (
               <Button className="cta compact" onClick={choose}>
                 <FolderOpen size={17} />
-                {sample ? 'Use my statement' : 'Choose another PDF'}
+                Use my statement
               </Button>
             ) : (
               <Button className="cta" onClick={() => navigate('repayments')}>
@@ -448,93 +454,24 @@ export default function Report({
             </button>
           </div>
           <div hidden={multi} className={singleView ? 'pane singlePlan' : undefined}>
-            <Plan
-              key={(data.comparison?.textHash || 'sample') + revision}
-              data={data}
-              onEstimate={setSingle}
-              draft={draft}
-              onDraft={onDraft}
-              standalone
-              initialExtra={0}
-              saved={saved}
-            />
-            {plus && !sample && rows.length > 0 && (
-              <div className="plusInvite">
-                <p>
-                  <strong>
-                    {saved != null
-                      ? 'Saved scenario · ' + gbp(saved / 100) + '/month'
-                      : 'Keep a payment scenario'}
-                  </strong>{' '}
-                  Save your chosen amount with this card for next month.
-                </p>
-                {saved != null && (
-                  <button className="link" onClick={() => setRevision((n) => n + 1)}>
-                    Load amount
-                  </button>
-                )}
-                <Button
-                  className="alt compact"
-                  variant="secondary"
-                  disabled={saving || !single || saved === Math.round(single.payment * 100)}
-                  onClick={() => persist(rows, Math.round(single.payment * 100)).catch(() => {})}
-                >
-                  {single ? 'Save ' + gbp(single.payment) + '/month' : 'Save scenario'}
-                </Button>
-              </div>
-            )}
+            <Plan data={data} onEstimate={setSingle} standalone initialExtra={0} />
           </div>
           <div hidden={!multi}>
-            {(sample || profile?.plus) && (
-              <Multi
-                saveCard={addCard}
-                available={profile?.cards ?? []}
-                primaryCard={cardId}
-                key={data.comparison?.textHash || 'sample'}
-                single={single}
-                data={data}
-                choose={choose}
-              />
-            )}
+            <Multi available={[]} single={single} data={data} choose={choose} />
           </div>
         </div>
-        {!multi && (!plus || sample) && (
+        {!multi && (
           <div className="plusInvite">
             <p>
-              <strong>{sample ? 'Explore six sample months' : 'Compare this card month by month'}</strong>{' '}
-              {sample
-                ? 'See the same December figures in the Plus demo.'
-                : 'Save monthly figures automatically and compare cards. No charge during the preview.'}
+              <strong>Explore six sample months</strong> See the same December figures in the Plus demo.
             </p>
-            <Button className="alt compact" variant="secondary" onClick={sample ? explorePlus : upgrade}>
-              {sample ? 'See Plus sample' : 'Try Plus'}
+            <Button className="alt compact" variant="secondary" onClick={explorePlus}>
+              See Plus sample
             </Button>
           </div>
         )}
-        {singleView && !sample && profile && (
-          <div className="cloudInfo">
-            <span>
-              Free · {profile.uploads} {profile.uploads === 1 ? 'upload' : 'uploads'} this month
-            </span>
-            <button className="link" onClick={account}>
-              My account
-            </button>
-          </div>
-        )}
         <div className="reportFoot">
-          <p className="notice">
-            {sample ? (
-              'These are example figures from fictional statements.'
-            ) : (
-              <>
-                Check figures against your PDF. Estimates are for comparison only. We don’t give personal
-                financial advice.{' '}
-                {plus
-                  ? 'Closing or refreshing clears this report.'
-                  : 'You can reopen this report in this tab without a code. Signing out, refreshing or closing the tab clears it.'}
-              </>
-            )}
-          </p>
+          <p className="notice">These are example figures from fictional statements.</p>
           <button className="link inline" onClick={guides}>
             <BookOpen size={18} />
             Guides &amp; tools
@@ -556,7 +493,7 @@ export default function Report({
             [
               ['Statement breakdown', ReceiptText, () => navigate('overview')],
               ['Save report', Download, () => saveDialog.current.showModal()],
-              ...(sample ? [['Use my statement', FolderOpen, choose]] : []),
+              ['Use my statement', FolderOpen, choose],
             ],
           ],
           [
@@ -566,13 +503,7 @@ export default function Report({
               [plus ? 'Multiple cards' : 'Multiple cards · Plus preview', WalletCards, compareCards],
             ],
           ],
-          [
-            'Help',
-            [
-              ['Guides & tools', BookOpen, guides],
-              ...(!sample ? [['My account', WalletCards, account]] : []),
-            ],
-          ],
+          ['Help', [['Guides & tools', BookOpen, guides]]],
         ]}
       />
     </>

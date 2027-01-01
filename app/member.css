@@ -701,3 +701,52 @@
   font-size: 0.85rem;
   color: var(--text-secondary);
 }
+.accountPreview[hidden] {
+  display: none !important;
+}
+.pdfLink.link {
+  margin-top: 16px;
+  min-height: 40px;
+}
+.partialStatement {
+  margin-bottom: 18px;
+}
+.partialStatement strong {
+  font-size: clamp(2rem, 5vw, 3rem);
+  letter-spacing: -0.05em;
+}
+.dashboardNote,
+.partialStatement p {
+  font-size: 0.92rem;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 16px 0;
+}
+.pdfDetails .reportGrid {
+  margin: 24px 0;
+}
+.pdfDetails .pdfTool {
+  margin: 18px 0;
+  border-top: 1px solid #ded9e6;
+}
+.pdfDetails .pdfTool > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 20px 0;
+  color: var(--purple);
+}
+.pdfDetails .notice {
+  max-width: 70ch;
+}
+@media (max-width: 560px) {
+  .top:has(+ .pdfDetails) .logo {
+    width: min(43vw, 170px);
+  }
+  .top:has(+ .pdfDetails) .link {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .freeDashboard .statementUsage {
+    flex-wrap: wrap;
+  }
+}
