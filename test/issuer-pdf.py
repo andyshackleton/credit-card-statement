@@ -196,15 +196,30 @@ CASES = [
     ),
 ]
 
+for name, date, rate_line, expected in [
+    ('offer-until', '31 December 2026', 'Balance transfers 0% until 30 June 2027',
+     {'balance': 150000, 'planType': 2, 'months': None, 'freeMonths': None}),
+    ('cash-apr', '31 December 2026', 'Cash withdrawals 29.9% APR',
+     {'balance': 150000, 'planType': 2, 'months': None, 'freeMonths': None}),
+    ('future-date', '31 December 2027', 'Payment due date 25 January 2028', {'future': True}),
+]:
+    CASES.append((name, [[
+        'Statement date ' + date, 'Statement balance £1,500.00',
+        'Minimum payment £40.00', 'Purchases 24.9% p.a.', rate_line,
+    ]], expected))
+
+
 READ = """async () => {
   const {readPDF} = await import('/app/reader.js');
   const {summarise} = await import('/app/history.mjs');
   const {forecast} = await import('/app/saved-plan.mjs');
+  const {freeStatement} = await import('/app/free-statement.mjs');
   let report;
   try {
     report = await readPDF(document.querySelector('input').files[0], () => {});
   } catch (error) {
     if (error.message.startsWith('No statement figures found')) return {accepted:false};
+    if (error.message.includes('dated in the future')) return {future:true};
     throw error;
   }
   const row = summarise(report);
@@ -216,6 +231,7 @@ READ = """async () => {
     estimated: report.metrics.estimatedInterest?.value,
     page: report.rates[0]?.page,
     months: result.months,
+    freeMonths: freeStatement(report, Date.UTC(2027,0,1)/86400000).estimate('100')?.months,
   };
 }"""
 
@@ -262,6 +278,7 @@ def main():
     with TemporaryDirectory() as directory, sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         page = browser.new_page(viewport={"width": 393, "height": 794}, has_touch=True, is_mobile=True)
+        page.clock.set_fixed_time('2027-01-01T12:00:00Z')
         page.context.route("**/*", serve)
         page.goto(ORIGIN)
         for name, pages, expected in CASES:

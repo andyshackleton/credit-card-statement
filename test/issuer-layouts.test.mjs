@@ -1,3 +1,5 @@
+import { freeStatement } from '../app/free-statement.mjs';
+import { readMonth } from '../app/import-months.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hasStatementFigures, pageLines, parseStatement } from '../public/parser.mjs';
@@ -137,4 +139,53 @@ test('unusable files do not qualify for a Free check, but a zero balance does', 
 test('rate basis on a continuation line survives column extraction', () => {
   const report = read('Purchases', '23.76% p.a.', '(effective rate)');
   assert.deepEqual(report.rates, [{ label: 'Purchases', value: 23.76, basis: 'effective', page: 1 }]);
+});
+
+test('promotions and uncertain rates keep figures but never produce a single-rate forecast', async () => {
+  const today = Date.UTC(2027, 0, 1) / 86400000;
+  for (const extra of [
+    ['Balance transfers 0% until 30 June 2027'],
+    ['Balance transfers', '0.00 %', 'until 30/06/2027'],
+    ['Balance transfers 3.9% until 30/06/2027'],
+    ['0% for 12 months'],
+    ['Cash withdrawals 29.9% APR'],
+    ['Cash withdrawals', '29.9% A.P.R.'],
+    ['29.9% APR (variable) for cash advances'],
+    ['Cash transactions APR: 29.9%'],
+    ['Money transfers 30.9% p.a.'],
+    ['Cash withdrawals 2.1% per month'],
+    ['Balance transfers 18.9%'],
+  ]) {
+    const pages = [
+      ['Statement date 31 December 2026', 'Statement balance £1,500.00', 'Minimum payment £40.00'],
+      ['Purchases 24.9% p.a.', ...extra],
+    ];
+    const report = parseStatement(pages);
+    const row = summarise(report);
+    assert.equal(row.balance, 150000);
+    assert.equal(row.purchaseRate, 249000);
+    assert.equal(row.planType, 2, extra.join(' '));
+    assert.equal(report.conflicts.length, 0);
+    assert.ok(comparisonCard(report, 1).reason);
+    assert.equal(freeStatement(report, today).estimate('100'), null);
+    assert.ok(forecast({ id: 1, rows: [row] }, 10000, today, { single: true }).reason);
+    const item = await readMonth({ name: 'sample.pdf' }, async () => report, () => {});
+    assert.equal(item.row.planType, 2);
+    assert.equal(item.row.balance, 150000);
+  }
+  const offer = read('Balance transfers 0% until 30 June 2027');
+  assert.deepEqual(offer.metrics.promoEnd, { value: '30 June 2027', page: 1 });
+});
+
+test('APR stays labelled and separate from purchase interest, standard rates still work', () => {
+  const base = ['Statement date 31 December 2026', 'Statement balance £1,500.00', 'Minimum payment £40.00'];
+  const apr = read(...base, 'Purchases 29.9% APR');
+  assert.deepEqual(apr.rates, [{ label: 'Purchases', value: 29.9, basis: 'APR', page: 1 }]);
+  assert.equal(summarise(apr).purchaseRate, undefined);
+  assert.equal(summarise(apr).planType, 2);
+  for (const rate of ['20.0', '24.90', '17.00']) {
+    const report = read(...base, 'Purchases ' + rate + '% p.a.', 'Cash advances ' + rate + '% p.a.');
+    assert.equal(summarise(report).planType, 1);
+    assert.ok(freeStatement(report, Date.UTC(2027, 0, 1) / 86400000).estimate('100').months);
+  }
 });

@@ -34,7 +34,11 @@ export function reviewMonths(items, saved = [], excluded = new Set(), provider) 
     if (previous) {
       try {
         combine([previous], [row], true);
-        return { ...item, note: 'Already saved', matched: true };
+        const note =
+          row.rateCheck && (!previous.rateCheck || previous.planType !== row.planType)
+            ? 'Already saved. Open this PDF on its own to update the rate check.'
+            : 'Already saved';
+        return { ...item, note, matched: true };
       } catch {
         return { ...item, note: 'Different figures already saved' };
       }

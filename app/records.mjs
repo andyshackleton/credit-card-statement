@@ -1,10 +1,13 @@
-import { validLead } from './reminders.mjs';
+import { futureRow, todayUK, validLead } from './reminders.mjs';
 import { combine } from './history.mjs';
 
-export function cleanRows(input) {
+export function cleanRows(input, today = todayUK()) {
   if (!Array.isArray(input) || input.length === 0 || input.length > 600)
     throw Error('Choose between one and 600 statement months.');
-  return combine([], input);
+  const rows = combine([], input);
+  if (rows.some((row) => futureRow(row, today)))
+    throw Error('Choose a statement dated today or earlier. This statement is dated in the future.');
+  return rows;
 }
 export function cardNumber(value) {
   if (!Number.isInteger(value) || value < 1 || value > 20) throw Error('Choose a card from 1 to 20.');
@@ -15,7 +18,7 @@ export function nickname(name) {
     throw Error('Choose a nickname with up to 22 letters and no numbers.');
   return name.trim();
 }
-export function historyChange(cards, op) {
+export function historyChange(cards, op, today = todayUK()) {
   if (op.action === 'import' && op.groups !== undefined) {
     const groups = op.groups;
     if (
@@ -28,7 +31,7 @@ export function historyChange(cards, op) {
     // Validate the entire change before the single versioned save. Do not
     // allow nested operations or arbitrary fields on an imported group.
     return groups.reduce(
-      (state, { card, rows, name }) => historyChange(state, { action: 'import', card, rows, name }),
+      (state, { card, rows, name }) => historyChange(state, { action: 'import', card, rows, name }, today),
       cards,
     );
   }
@@ -78,16 +81,16 @@ export function historyChange(cards, op) {
   let name;
   if (op.action === 'import') {
     // Revalidate against the versioned vault. A batch never replaces a saved month.
-    rows = combine(current?.rows ?? [], cleanRows(op.rows));
+    rows = combine(current?.rows ?? [], cleanRows(op.rows, today));
     if (!current && op.name) {
       name = nickname(op.name);
       if (cards.some((c) => c.name?.toLowerCase() === name.toLowerCase()))
         throw Error('Choose a different nickname for each card.');
     }
   } else if (op.action === 'add') {
-    rows = combine(current?.rows ?? [], cleanRows([op.row]), true);
+    rows = combine(current?.rows ?? [], cleanRows([op.row], today), true);
   } else if (op.action === 'edit' && current) {
-    rows = cleanRows(op.rows);
+    rows = cleanRows(op.rows, today);
     payment = op.payment;
     if (payment !== null && (!Number.isSafeInteger(payment) || payment <= 0 || payment > 1e12))
       throw Error('Check your monthly amount.');

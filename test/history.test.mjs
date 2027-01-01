@@ -19,6 +19,7 @@ test('private history includes only month and allowed numeric statement figures'
     month: 2026 * 12 + 11,
     issued: 31,
     minimum: 6200,
+    rateCheck: 1,
     planType: 1,
     previousBalance: 215000,
     balance: 240000,

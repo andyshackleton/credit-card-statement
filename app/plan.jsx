@@ -1,3 +1,4 @@
+import { dayNumber, todayUK } from './reminders.mjs';
 import { mixedRates } from './saved-plan.mjs';
 import { useState } from 'react';
 import { Input } from './arc/input/input';
@@ -84,11 +85,11 @@ export function Plan({ data, saved = null }) {
   const first = data.rates.find((r) => r.label === 'Purchases');
   const rate = sample ? 24.9 : first?.value,
     basis = sample ? undefined : first?.basis;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = todayUK();
   const due = statementDay(m.due?.value),
     date = statementDay(m.statementDate?.value);
-  const stale = !sample && ((due && due < today) || (date && today - date > 45 * 86400000));
+  const age = date && today - dayNumber(date);
+  const stale = !sample && ((due && dayNumber(due) < today) || age < 0 || age > 45);
   const mixed = !sample && mixedRates(data);
   if (
     stale ||
@@ -105,9 +106,9 @@ export function Plan({ data, saved = null }) {
         <h2>Repayment comparison unavailable</h2>
         <p>
           {stale
-            ? 'This statement may be out of date. Choose a recent statement to compare payments.'
+            ? 'Check the statement date. Choose a recent statement dated today or earlier.'
             : mixed
-              ? 'This statement has a promotion or more than one rate. A single rate could give a misleading estimate.'
+              ? 'We couldn’t confirm one standard rate for this balance. An estimate could be misleading.'
               : balance === 0
                 ? 'There is no balance to repay on this statement.'
                 : 'We need a positive balance, a minimum payment and a single annual purchase rate.'}

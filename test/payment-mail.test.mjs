@@ -42,13 +42,14 @@ test('only opted-in cards generate mail, with a stable key and no catch-up from 
   assert.equal(jobs([{ ...card, dueAlert: false }]).length, 1);
   assert.equal(jobs([{ ...card, alertDays: 1 }])[0].key, ready[0].key);
   assert.notEqual(ready[0].key, ready[1].key);
+  const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) / 86400000;
   const updated = historyChange([card], {
     action: 'add',
     card: 1,
     row: { ...row, previousBalance: row.balance, month: row.month + 1, dueDay: today + 35 },
-  });
+  }, nextMonth);
   assert.deepEqual(
-    jobs(updated).map((j) => j.day),
+    jobs(updated, nextMonth).map((j) => j.day),
     [today + 32, today + 35],
   );
   assert.throws(() => historyChange([card], { action: 'reminder', card: 1, days: 2, emailAlert: 'true' }));

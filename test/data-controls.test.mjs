@@ -177,3 +177,12 @@ test(
     await assert.rejects(fresh.run('status'), { status: 401 });
   },
 );
+
+test('export matches the in-app reminder default, explicit Off and custom timings', () => {
+  const cards = [{}, { alertDays: 0 }, { alertDays: 9 }].map((settings, i) => ({
+    id: i + 1, rows: [], ...settings,
+  }));
+  const copy = dataCopy({ plus: true }, cards);
+  assert.deepEqual(copy.cards.map((card) => card.reminderDaysBefore), [3, 0, 9]);
+  assert.ok(copy.cards.every((card) => !card.emailReminders));
+});

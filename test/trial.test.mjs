@@ -131,7 +131,14 @@ test('trial rejects missing, stale, duplicate, mixed-rate and mismatched data an
   for (const amount of ['0', '1', '20.001', -1, null])
     assert.ok(trial(cards, [1, 2], amount, sampleToday).error);
   assert.ok(trial(cards, [1, 2], '300', sampleToday + 90).error);
-  for (const fields of [{ planType: 2 }, { minimum: null }, { purchaseRate: 0 }, { month: 1 }]) {
+  assert.ok(trial(cards, [1, 2], '300', sampleToday - 1).error);
+  for (const fields of [
+    { planType: 2 },
+    { rateCheck: undefined },
+    { minimum: null },
+    { purchaseRate: 0 },
+    { month: 1 },
+  ]) {
     const changed = structuredClone(cards);
     Object.assign(changed[1].rows.at(-1), fields);
     assert.ok(trial(changed, [1, 2], '300', sampleToday).error);

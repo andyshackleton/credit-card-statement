@@ -1,3 +1,4 @@
+import { mixedRates } from '../public/parser.mjs';
 import { ResultsNote } from './ResultsNote';
 import { useState } from 'react';
 import { Input } from './arc/input/input';
@@ -53,13 +54,7 @@ export function StatementNumbers({ data }) {
 export function Purchase({ data }) {
   const [amount, setAmount] = useState('');
   const purchases = data.rates.filter((r) => r.label === 'Purchases');
-  if (
-    purchases.length !== 1 ||
-    data.conflicts.includes('rates') ||
-    data.comparison?.promotional ||
-    data.metrics.promoEnd
-  )
-    return null;
+  if (purchases.length !== 1 || mixedRates(data)) return null;
   const rate = purchases[0];
   const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number(amount) <= 1000000;
   const result = valid && purchaseSchedule(Number(amount), rate);

@@ -1,18 +1,6 @@
-import { projectPayoff, monthlyInterestRate } from '../public/payoff.mjs';
-import { todayUK } from './reminders.mjs';
-
-export function mixedRates(report) {
-  const rates = report.rates?.filter((r) => r.label !== 'Default fees') ?? [];
-  return Boolean(
-    report.comparison?.promotional ||
-      report.metrics.promoEnd ||
-      report.conflicts.includes('rates') ||
-      report.conflicts.includes('promoEnd') ||
-      rates.some(
-        (r) => monthlyInterestRate(r.value, r.basis) !== monthlyInterestRate(rates[0].value, rates[0].basis),
-      ),
-  );
-}
+import { projectPayoff } from '../public/payoff.mjs';
+import { futureRow, todayUK } from './reminders.mjs';
+export { mixedRates } from '../public/parser.mjs';
 
 export const cardName = (card) => card.name || 'Card ' + card.id;
 export const monthName = (key) =>
@@ -33,18 +21,20 @@ export function forecast(card, amount, today = todayUK(), assumption = {}) {
   const row = card.rows.at(-1);
   const result = { id: card.id, month: row.month, amount };
   const stop = (reason) => ({ ...result, reason });
+  const unavailable = (reason) => ({ ...stop(reason), unavailable: true });
+  if (futureRow(row, today)) return unavailable('This statement is dated in the future. Check the statement date.');
   if (row.balance <= 0) return stop('No balance to repay on this statement.');
   if (row.planType === 2)
-    return stop('Multiple, promotional or conflicting rates. A single-rate estimate would be unreliable.');
+    return unavailable('Multiple, promotional or unclear rates. We can’t reliably estimate repayments using one rate.');
   const end = Date.UTC(Math.floor(row.month / 12), (row.month % 12) + 1, 0) / 86400000;
   const issued = row.issued ? end - new Date(end * 86400000).getUTCDate() + row.issued : end;
   if ((row.dueDay != null && row.dueDay < today) || today - issued > 45)
-    return stop('This statement is out of date. Add a recent statement for an estimate.');
+    return unavailable('This statement is out of date. Add a recent statement for an estimate.');
   const rate =
     row.purchaseRate ??
     (/^\d{1,2}(\.\d{1,4})?$/.test(assumption.rate) ? Math.round(Number(assumption.rate) * 10000) : null);
   const minimum = row.minimum ?? toPence(assumption.minimum);
-  if ((!row.planType || row.purchaseRate == null || !row.minimum) && !assumption.single)
+  if ((!row.rateCheck || !row.planType || row.purchaseRate == null || !row.minimum) && !assumption.single)
     return { ...stop('Check the assumptions for this statement.'), needsCheck: true };
   if (rate == null || !(minimum > 0) || minimum > row.balance)
     return { ...stop('Check the annual rate and minimum payment.'), needsCheck: true };

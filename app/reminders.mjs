@@ -22,6 +22,12 @@ export function todayUK(now = new Date()) {
   const [d, m, y] = ukDate.format(now).split('/').map(Number);
   return Date.UTC(y, m - 1, d) / msPerDay;
 }
+// Only the issue date is constrained. The payment deadline is normally in the future.
+export function futureRow(row, today = todayUK()) {
+  const issued = Date.UTC(Math.floor(row.month / 12), row.month % 12, row.issued ?? 1) / msPerDay;
+  return issued > today;
+}
+
 export const dayLabel = (day) => shortDate.format(day * msPerDay);
 
 export function validDue(day, month) {
@@ -53,7 +59,8 @@ export function paymentAlerts(cards, today) {
   return cards
     .map((card) => {
       const row = card.rows.at(-1);
-      const due = row?.balance > 0 && Number.isInteger(row.dueDay) ? row.dueDay : null;
+      const due =
+        row?.balance > 0 && Number.isInteger(row.dueDay) && !futureRow(row, today) ? row.dueDay : null;
       const days = card.alertDays ?? defaultLead;
       const remaining = due === null ? null : due - today;
       const start = due !== null && days > 0 ? due - days : null;

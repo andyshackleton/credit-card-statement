@@ -32,6 +32,8 @@ export function summarise(report) {
   const refund = report.balanceBreakdown?.find((line) => line.label === 'Refunds');
   if (spend) row.spending = Math.round(spend.value * 100) + Math.round((refund?.value ?? 0) * 100);
   row.issued = date.getDate();
+  // Older summaries don't include the additional rate checks. PDFs are never stored.
+  row.rateCheck = 1;
   row.planType = mixedRates(report) ? 2 : 1;
   const minimum = Math.round(report.metrics.minimum?.value * 100);
   if (!report.conflicts.includes('minimum') && validAmount(minimum) && minimum > 0) row.minimum = minimum;
@@ -68,6 +70,10 @@ function clean(row) {
     if (![1, 2].includes(row.planType)) throw Error('Invalid rate information.');
     item.planType = row.planType;
   }
+  if (row.rateCheck != null) {
+    if (row.rateCheck !== 1 || !item.planType) throw Error('Invalid rate check.');
+    item.rateCheck = 1;
+  }
   if (row.minimum != null) {
     if (!validAmount(row.minimum) || row.minimum <= 0) throw Error('Invalid minimum.');
     item.minimum = row.minimum;
@@ -100,7 +106,13 @@ export function combine(rows, incoming, restore = false) {
       if (
         restore &&
         fields.every((k) => row[k] === prior[k]) &&
-        optional.every((k) => row[k] == null || prior[k] == null || row[k] === prior[k])
+        optional.every(
+          (k) =>
+            row[k] == null ||
+            prior[k] == null ||
+            row[k] === prior[k] ||
+            (k === 'planType' && row.planType === 2 && row.rateCheck === 1),
+        )
       ) {
         // Reopening a matching older statement can fill previously missing details.
         byMonth.set(row.month, { ...prior, ...row });

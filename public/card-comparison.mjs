@@ -1,4 +1,4 @@
-import {monthlyInterestRate} from './payoff.mjs';
+import { hasPromotion, mixedRates } from './parser.mjs';
 
 const cardNames = [
   [/\b(?:amex|american express)\b/i, 'American Express'],
@@ -30,13 +30,13 @@ export async function comparisonDetails(pages) {
   return {
     name,
     textHash: await statementHash(normalized),
-    promotional: pages.some(lines => lines.some(line => /(?:^|[^\w.,])0(?:\.0+)?\s*%\s*(?:p\.?a\b|interest\b|offer\b|rate\b)|\b(?:promotional|introductory)\s+(?:interest|rate|offer|balance)\b/i.test(line))),
+    promotional: hasPromotion(pages),
   };
 }
 
 export function comparisonCard(report, number) {
   const {metrics, rates, conflicts, comparison} = report;
-  const {balance, minimum, statementDate, promoEnd} = metrics;
+  const {balance, minimum, statementDate} = metrics;
   const borrowingRates = rates.filter(rate => rate.label !== 'Default fees');
   const rate = borrowingRates.find(r=>r.label==='Purchases');
   const label = comparison?.name ? `${comparison.name} · Card ${number}` : `Card ${number}`;
@@ -45,8 +45,8 @@ export function comparisonCard(report, number) {
     reason = 'We need a clear balance, minimum payment and annual purchase rate.';
   } else if (balance.value <= 0 || minimum.value <= 0) {
     reason = 'The statement needs a positive balance and minimum payment.';
-  } else if (promoEnd || comparison?.promotional || rate.value === 0 || borrowingRates.some(item => monthlyInterestRate(item.value,item.basis) !== monthlyInterestRate(rate.value,rate.basis))) {
-    reason = 'This statement shows promotional or different rates. This comparison uses one confirmed, fixed rate per card.';
+  } else if (mixedRates(report)) {
+    reason = 'We couldn’t confirm a single standard interest rate for this card.';
   }
   return {label, balance, minimum, statementDate, rate, reason};
 }

@@ -1,4 +1,34 @@
-import { statementDay } from './payoff.mjs';
+import { monthlyInterestRate, statementDay } from './payoff.mjs';
+
+// A warning is sufficient to withhold a forecast. Never turn an unlabelled
+// percentage or an APR (which may include fees) into a monthly purchase rate.
+export function hasPromotion(pages) {
+  return pages.some((lines) => {
+    const text = lines.join(' ').replace(/\s+/g, ' ');
+    return (
+      /(?:^|[^\w.,])0(?:\.0+)?\s*%(?!\s*(?:cashback|cash back|fee|reward|discount)\b)/i.test(text) ||
+      /\b(?:promo(?:tional)?|introductory|special)\s+(?:interest|rate|offer|balance|period)\b/i.test(text) ||
+      /%\s*(?:(?:p\.?a\.?|apr|interest)\s*)?(?:until|up to and including|ends?|expires?|for (?:the first )?\d+ (?:days?|months?))\b/i.test(text)
+    );
+  });
+}
+
+export function mixedRates(report) {
+  const rates = report.rates?.filter((r) => r.label !== 'Default fees') ?? [];
+  return Boolean(
+    report.rateWarning ||
+      report.comparison?.promotional ||
+      report.metrics.promoEnd ||
+      report.conflicts.includes('rates') ||
+      report.conflicts.includes('promoEnd') ||
+      rates.some(
+        (r) =>
+          r.basis === 'APR' ||
+          r.value === 0 ||
+          monthlyInterestRate(r.value, r.basis) !== monthlyInterestRate(rates[0].value, rates[0].basis),
+      ),
+  );
+}
 
 const date =
   '(?:[0-3]?\\d[ /.-](?:[01]?\\d|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ /.-]20\\d{2})';
@@ -152,22 +182,31 @@ export function parseStatement(pages) {
     statementDate: dated('statementDate', issuedLabel),
     promoEnd: dated(
       'promoEnd',
-      '(?:0%|promotional|promo)(?: interest)?(?: rate| offer)? (?:ends|end date|expiry date)',
+      '(?:0%|promotional|promo)(?: interest)?(?: rate| offer)? (?:ends|end date|expiry date)|' +
+        '(?:(?:balance transfers?|money transfers?|purchases?)\\s*[:–-]?\\s*)?' +
+        '\\d{1,2}(?:\\.\\d{1,4})?\\s*%\\s*(?:(?:p\\.?a\\.?|apr|interest)\\s*)?(?:until|ends|expires)(?: on)?',
     ),
   };
   const rateLabels = {
     Purchases: 'purchase(?:s)?|(?:standard )?purchase interest rate',
     'Balance transfer': 'balance transfers?(?: and money transfers)?(?: interest rate)?',
+    'Money transfer': 'money transfers?(?: interest rate)?',
     'Cash advances': 'cash(?: advances?| withdrawals?| transactions)(?: interest rate)?',
     'Default fees': 'default fees',
   };
-  const percentage = '(\\d{1,2}(?:\\.\\d{1,4})?)\\s*%\\s*(?:p\\.?a\\.?|per annum|annual|a year)';
+  const percentage =
+    '(\\d{1,2}(?:\\.\\d{1,4})?)\\s*%\\s*(?:p\\.?a\\.?|per annum|annual|a year|(a\\.?p\\.?r\\.?))';
+  // Catch rates in columns or unfamiliar labels too. A quoted APR is for display only.
+  let rateWarning = hasPromotion(pages) || pages.some((lines) =>
+    /(?:\d\s*%\s*(?:a\.?p\.?r\b|p\.?m\b|per month\b|monthly\b)|\ba\.?p\.?r\.?\s*[:–-]?\s*\d+(?:\.\d+)?\s*%)/i.test(lines.join(' ')),
+  );
   const rates = Object.entries(rateLabels).flatMap(([label, pattern]) => {
     const labelFirst = new RegExp(
       '^(?:' + pattern + ')\\s*[:–-]?\\s*' + percentage + '(?:\\s*\\((effective|simple) rate\\))?$',
       'i',
     );
     const rateHeading = new RegExp('^(?:' + pattern + ')\\s*[:–-]?$', 'i');
+    const rateLine = new RegExp('^(?:' + pattern + ')\\b', 'i');
     const rateFirst = new RegExp(
       '^' +
         percentage +
@@ -188,9 +227,13 @@ export function parseStatement(pages) {
           labelFirst.exec(full) ||
           rateFirst.exec(candidate) ||
           labelFirst.exec(candidate);
-        if (!match) continue;
+        if (!match) {
+          if (label !== 'Default fees' && rateLine.test(candidate) && /\d\s*%/.test(candidate))
+            rateWarning = true;
+          continue;
+        }
         const value = Number(match[1]);
-        const basis = match[2]?.toLowerCase();
+        const basis = match[2] ? 'APR' : match[3]?.toLowerCase();
         const key = value + ':' + (basis ?? '');
         if (!found.has(key)) found.set(key, { label, value, page: index + 1, ...(basis && { basis }) });
       }
@@ -237,6 +280,7 @@ export function parseStatement(pages) {
   return {
     metrics,
     rates,
+    ...(rateWarning && { rateWarning: true }),
     payment,
     conflicts,
     balanceChange,

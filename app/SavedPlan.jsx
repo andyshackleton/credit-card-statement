@@ -16,8 +16,10 @@ function Checks({ row, assumption, change }) {
   return (
     <div className="savedChecks">
       <p>
-        Some details weren’t saved. Check them against your card account. These assumptions only apply during
-        this visit.
+        {row.rateCheck
+          ? 'Some details weren’t saved. Check them against your statement.'
+          : 'This statement was saved before the latest rate checks. Reopen the PDF for this card or check the rate on your statement.'}{' '}
+        Your confirmation only applies during this visit.
       </p>
       {row.purchaseRate == null && (
         <Input
@@ -311,13 +313,15 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
           </>
         ) : (
           <p>
-            {active.some((c) => !draft[c.id])
-              ? active.length === 1
-                ? 'Choose a monthly payment to see the estimate.'
-                : 'Enter an amount for each card to see the combined estimate.'
-              : estimates.some((e) => e.month !== estimates[0].month)
-                ? 'The latest statements cover different months. A combined estimate needs the same month for each balance.'
-                : 'A combined estimate needs a valid payment and a current single-rate statement for each balance.'}
+            {estimates.some((e) => e.unavailable)
+              ? 'An estimate needs a current statement with one standard rate for each card.'
+              : active.some((c) => !draft[c.id])
+                ? active.length === 1
+                  ? 'Choose a monthly payment to see the estimate.'
+                  : 'Enter an amount for each card to see the combined estimate.'
+                : estimates.some((e) => e.month !== estimates[0].month)
+                  ? 'The latest statements cover different months. A combined estimate needs the same month for each balance.'
+                  : 'A combined estimate needs a valid payment and a current single-rate statement for each balance.'}
           </p>
         )}
         {(active.length > 1 || !result) && (
@@ -326,7 +330,7 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
               <div key={estimate.id}>
                 <dt>{cardName(active[i])}</dt>
                 <dd>
-                  {!draft[active[i].id] && !estimate.needsCheck
+                  {!draft[active[i].id] && !estimate.needsCheck && !estimate.unavailable
                     ? 'No payment entered'
                     : estimate.reason ||
                       monthLabel(estimate.finish) + ' · ' + gbp(estimate.interest, true) + ' interest'}

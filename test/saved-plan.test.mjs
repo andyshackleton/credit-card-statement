@@ -85,3 +85,34 @@ test('plan saves match all card IDs atomically and preserve history and reminder
   );
   assert.equal(cards[0].payment, null);
 });
+
+test('future statement dates cannot be saved or modelled, including across the UK midnight boundary', () => {
+  const tomorrow = { ...row, month: 2027 * 12, issued: 1 };
+  for (const future of [row, tomorrow, { ...tomorrow, issued: undefined }]) {
+    const yesterday = today - 1;
+    assert.match(forecast(card(1, future), 35000, yesterday).reason, /future/);
+    for (const op of [
+      { action: 'add', card: 1, row: future },
+      { action: 'import', groups: [{ card: 1, rows: [future] }] },
+      { action: 'edit', card: 1, rows: [future], payment: null },
+    ]) assert.throws(() => historyChange([card(1)], op, yesterday), /future/);
+  }
+  assert.ok(forecast(card(1, tomorrow), 35000, today + 1).months);
+  assert.equal(historyChange([], { action: 'add', card: 1, row }, today)[0].rows[0].dueDay, row.dueDay);
+});
+
+test('older single-rate summaries need confirmation and a new scan can tighten the rate check', () => {
+  const { rateCheck, ...old } = row;
+  const stored = { id: 1, rows: [old], payment: 35000, alertDays: 7 };
+  assert.equal(forecast(stored, 35000, today).needsCheck, true);
+  assert.equal(forecast(stored, 35000, today, { single: true }).months, 8);
+  const reopen = (card, row) => historyChange([card], { action: 'add', card: 1, row }, today)[0];
+  assert.equal(forecast(reopen(stored, row), 35000, today).months, 8);
+  const updated = reopen(stored, { ...row, planType: 2 });
+  assert.equal(updated.payment, 35000);
+  assert.equal(updated.alertDays, 7);
+  assert.equal(updated.rows.length, 1);
+  assert.match(forecast(updated, 35000, today, { single: true }).reason, /Multiple/);
+  assert.throws(() => reopen(updated, row), /already/);
+  assert.throws(() => reopen(stored, { ...row, rateCheck: '1' }), /Invalid rate check/);
+});

@@ -10,7 +10,11 @@ const cards = [{ id: 1, rows: [row], payment: null }];
 const set = (days) => historyChange(cards, { action: 'reminder', card: 1, days });
 test('lead times start on the selected UK calendar day, including today, and stop afterwards', () => {
   const due = row.dueDay;
-  const show = (days, delta) => paymentAlerts(set(days), due - delta)[0].active;
+  // A 30-day lead needs a statement already issued on 26 December.
+  const show = (days, delta) =>
+    paymentAlerts([{ ...set(days)[0], rows: [{ ...row, issued: 20 }] }], due - delta)[0].active;
+  assert.equal(paymentAlerts(set(30), due - 30)[0].due, null);
+  assert.equal(paymentAlerts(set(30), due - 25)[0].active, true);
   assert.equal(dayLabel(due), '25 Jan 2027');
   assert.equal(paymentAlerts(cards, due - 3)[0].active, true);
   for (const lead of [1, 3, 8, 30]) {

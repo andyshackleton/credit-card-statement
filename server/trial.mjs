@@ -20,6 +20,8 @@ export function trial(cards, ids, amount, today) {
     const row = card.rows.at(-1);
     if (row.month !== selected[0].rows.at(-1).month)
       return { error: 'Choose cards with latest statements from the same month.' };
+    if (!row.rateCheck)
+      return { error: 'Reopen the latest PDF for ' + cardName(card) + ' on its own to check the rates.' };
     if (
       row.planType !== 1 ||
       !row.minimum ||

@@ -8,7 +8,7 @@ export function utilisation(balance, limit) {
 }
 
 export function purchaseRate(rates = []) {
-  const purchases = rates.filter((r) => r.label === 'Purchases');
+  const purchases = rates.filter((r) => r.label === 'Purchases' && r.basis !== 'APR');
   return purchases.length === 1 ? purchases[0] : null;
 }
 

@@ -17,7 +17,7 @@ def check(browser, width, private):
                    cards=[dict(id=i, name=name, payment=None, rows=[dict(month=2026*12+11, issued=31,
                         balance=120000, previousBalance=130000, creditLimit=500000, spending=29000,
                         interest=1000, fees=0, paymentsReceived=40000, minimum=4000, purchaseRate=219000,
-                        planType=1)]) for i,name in [(1,'Travel'),(2,'Personal')]])
+                        planType=1, rateCheck=1)]) for i,name in [(1,'Travel'),(2,'Personal')]])
 
     def route(r):
         req = r.request

@@ -1,3 +1,5 @@
+import { dayNumber, todayUK } from './reminders.mjs';
+import { statementDay } from '../public/payoff.mjs';
 import { comparisonDetails, statementHash } from '../public/card-comparison.mjs';
 import { hasStatementFigures, pageLines, parseStatement } from '../public/parser.mjs';
 async function readPageItems(page) {
@@ -65,6 +67,9 @@ export async function readPDF(file, progress, existing = [], onHeader) {
     throw Error('We couldn’t find readable text. Choose the original PDF from your card provider.');
   onHeader?.(pages[0]);
   const report = parseStatement(pages);
+  const issued = statementDay(report.metrics.statementDate?.value);
+  if (issued && dayNumber(issued) > todayUK())
+    throw Error('Choose a statement dated today or earlier. This statement is dated in the future.');
   if (!hasStatementFigures(report))
     throw Error('No statement figures found. This PDF layout may not be supported yet.');
   const details = await comparisonDetails(pages);

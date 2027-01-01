@@ -1,3 +1,5 @@
+import { defaultLead } from './reminders.mjs';
+
 // Whitelist customer fields. Never serialise a profile, session, or raw gateway result.
 const pounds = (n) => (n == null ? null : n / 100);
 const period = (n) => (n == null ? null : Math.floor(n / 12) + '-' + String((n % 12) + 1).padStart(2, '0'));
@@ -41,7 +43,7 @@ export function dataCopy({ plus, lastVerifiedAt, inactiveAt, freeUsage, reminder
       card: c.id,
       nickname: c.name ?? null,
       monthlyPayment: pounds(c.payment),
-      reminderDaysBefore: c.alertDays ?? 0,
+      reminderDaysBefore: c.alertDays ?? defaultLead,
       emailReminders: !!c.emailAlert,
       dueDateReminder: !!c.dueAlert,
       statements: c.rows.map(statement),
