@@ -14,7 +14,7 @@ function requireValue(test, message = 'Check the details and try again.', status
 }
 const validToken = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
 const expired = 'Your session has expired. Sign in again to continue.';
-const invalid = 'That link or code is invalid or has expired. Use the latest email or request another.';
+const invalid = 'That code is incorrect or has expired. Try the latest code or request a new one.';
 const stale = 'Your history changed in another tab. Refresh before saving.';
 const errors = {
   recent: [
@@ -48,12 +48,13 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
     const address = tag('email', email),
       nonce = ticket(),
       pin = code(),
-      link = ticket(),
-      flow = tag('flow', nonce);
+      proof = tag('code', address, nonce, pin, upload);
     const challenge = {
       address,
-      proof: tag('code', address, nonce, pin, upload),
-      linkProof: tag('link', address, nonce, link, upload),
+      proof,
+      // The deployed preview RPC selects this second field for new addresses.
+      // Both paths store only the same single-use, browser-bound code proof.
+      linkProof: proof,
       nonce: tag('nonce', nonce),
     };
     const response = await call({
@@ -63,27 +64,23 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
     });
     if (!response.ok) throw Error('Unable to start verification');
     try {
-      if (typeof response.returning !== 'boolean') throw Error('Unknown verification method');
-      await send(email, response.returning ? pin : { flow, link }, upload);
+      await send(email, pin, upload);
     } catch {
       await call({ op: 'cancel', ...challenge });
       throw new AccountError(503, 'We couldn’t send the email. Please try again in a minute.');
     }
-    return { nonce, flow };
+    return { nonce };
   }
   async function verify(addressInput, pin, nonce, upload = false) {
     const email = normalise(addressInput);
-    requireValue(
-      email && validToken(nonce) && typeof pin === 'string' && (validToken(pin) || /^\d{8}$/.test(pin)),
-      invalid,
-    );
+    requireValue(email && validToken(nonce) && typeof pin === 'string' && /^\d{8}$/.test(pin), invalid);
     const address = tag('email', email),
       raw = ticket();
     const result = await call({
       op: 'verify',
       address,
       nonce: tag('nonce', nonce),
-      proof: tag(validToken(pin) ? 'link' : 'code', address, nonce, pin, upload),
+      proof: tag('code', address, nonce, pin, upload),
       session: tag('ticket', raw),
       upload,
       minuteBucket: tag('minute', address),

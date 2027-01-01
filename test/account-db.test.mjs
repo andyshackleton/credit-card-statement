@@ -33,13 +33,15 @@ test(
     const api = accounts({ ...opts, allowPlus: true });
     const email = ticket().slice(0, 20) + '@example.org',
       other = 'other' + email;
-    const { nonce, flow } = await api.start(email, 'local', true);
-    const pin = mail.get(email).link;
-    assert.equal(mail.get(email).flow, flow);
-    assert.match(pin, /^[a-f0-9]{64}$/);
+    const { nonce } = await api.start(email, 'local', true);
+    const pin = mail.get(email);
+    assert.match(pin, /^\d{8}$/);
+    await assert.rejects(api.verify(email, ticket(), nonce, true), { status: 400 });
     await assert.rejects(api.start(email, 'local'), { status: 429 });
     await assert.rejects(api.verify(email, pin, ticket(), true), { status: 401 });
-    await assert.rejects(api.verify(email, '12345678', nonce, true), { status: 401 });
+    await assert.rejects(api.verify(email, pin === '12345678' ? '12345679' : '12345678', nonce, true), {
+      status: 401,
+    });
     const results = await Promise.allSettled([
       api.verify(email, pin, nonce, true),
       api.verify(email, pin, nonce, true),
@@ -109,7 +111,7 @@ test(
     assert.ok(!sealed.includes('payment'));
     assert.equal(keys.open(id, 2, sealed)[0].payment, 25000);
     const { nonce: bnonce } = await api.start(other, 'ip2'),
-      b = await api.verify(other, mail.get(other).link, bnonce);
+      b = await api.verify(other, mail.get(other), bnonce);
     await assert.rejects(
       api.run(b, { action: 'check', fingerprint, guard: (await api.run(b, { action: 'status' })).guard }),
       { status: 428 },
@@ -184,7 +186,7 @@ test(
       rpc,
       keys,
       send: async (_, sent) => {
-        proof = typeof sent === 'string' ? sent : sent.link;
+        proof = sent;
       },
     });
     async function start(upload) {

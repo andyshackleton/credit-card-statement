@@ -796,27 +796,27 @@ const initial = { aliases: names, who: 'Andy', imported: [], plan: defaultPlan, 
 function DemoCode({ code, confirm }) {
   const [pin, set] = useState('');
   const [wrong, fail] = useState(false);
+  function enter(value) {
+    const digits = value.replace(/[\s-]/g, '');
+    if (!/^\d{0,8}$/.test(digits)) return;
+    set(digits);
+    fail(false);
+    if (digits.length === 8) {
+      if (digits === code) confirm();
+      else {
+        set('');
+        fail(true);
+      }
+    }
+  }
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (pin === code) confirm();
-        else fail(true);
-      }}
-    >
+    <>
       <div className="demoMail">
         <span>Example inbox · andy@example.com</span>
         <b>
           {code.slice(0, 4)} {code.slice(4)}
         </b>
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            set(code);
-            fail(false);
-          }}
-        >
+        <button type="button" className="link" onClick={() => enter(code)}>
           Fill example code
         </button>
       </div>
@@ -826,16 +826,10 @@ function DemoCode({ code, confirm }) {
         required
         pattern="[0-9]{8}"
         value={pin}
-        onChange={(e) => {
-          set(e.target.value.replace(/\D/g, '').slice(0, 8));
-          fail(false);
-        }}
+        onChange={(e) => enter(e.target.value)}
       />
       {wrong && <p role="alert">Use the example code above.</p>}
-      <Button className="cta compact demoConfirm" type="submit">
-        Check statement <ArrowRight size={16} />
-      </Button>
-    </form>
+    </>
   );
 }
 export function FreeDashboard({
@@ -1484,7 +1478,6 @@ export default function Portfolio({ entry, exit, guides }) {
     [used, setUsed] = useState(entry === 'free-account' ? [5] : []),
     [demoUploads, recordUpload] = useState(entry === 'free-account' ? 1 : 0),
     [returning, setReturning] = useState(false);
-  const priorFree = entry === 'free-return' && !returning;
   function move(to) {
     setStage(to);
     window.scrollTo(0, 0);
@@ -1568,12 +1561,17 @@ export default function Portfolio({ entry, exit, guides }) {
                       ? 'Sign in to Plus'
                       : 'Check your statement'}
                 </h1>
-                {stage === 'mail' && priorFree ? (
+                {stage === 'mail' ? (
                   <>
-                    <p>This email has already been verified. Enter the code for your December statement.</p>
+                    <p>
+                      {returning
+                        ? 'Use the example code to sign in to Plus.'
+                        : 'Use the example code to open the December statement.'}
+                    </p>
                     <DemoCode
                       code="48265931"
                       confirm={() => {
+                        if (returning) return move('plus');
                         setUsed([5]);
                         recordUpload(1);
                         move('free');
@@ -1583,37 +1581,16 @@ export default function Portfolio({ entry, exit, guides }) {
                 ) : (
                   <>
                     <p>
-                      {stage === 'mail'
-                        ? returning
-                          ? 'Use your example sign-in code to return to Plus.'
-                          : 'Open your one-time verification link. Your selected PDF stays in the original tab.'
-                        : returning
-                          ? 'Enter your email to access your saved figures.'
-                          : 'December sample PDF selected. New users receive a verification link. Verified users receive a fresh code for each Free upload.'}
+                      {returning
+                        ? 'We’ll email you an 8-digit code to sign in.'
+                        : 'December sample PDF selected. We’ll email you an 8-digit code to open it.'}
                     </p>
                     <div className="demoMail">
-                      <span>{stage === 'mail' ? 'Example inbox' : 'Example email'}</span>
+                      <span>Example email</span>
                       <b>andy@example.com</b>
-                      {stage === 'mail' && returning && <p>Your example Plus code is 4826 5931.</p>}
                     </div>
-                    <Button
-                      className="cta"
-                      onClick={() => {
-                        if (stage !== 'mail') move('mail');
-                        else if (returning) move('plus');
-                        else {
-                          setUsed([5]);
-                          recordUpload(1);
-                          move('free');
-                        }
-                      }}
-                    >
-                      {stage === 'mail'
-                        ? returning
-                          ? 'Sign in to Plus'
-                          : 'Verify my email'
-                        : 'Continue with email'}
-                      <ArrowRight size={17} />
+                    <Button className="cta" onClick={() => move('mail')}>
+                      Email me a code <ArrowRight size={17} />
                     </Button>
                   </>
                 )}

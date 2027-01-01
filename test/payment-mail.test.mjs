@@ -102,16 +102,16 @@ test(
       local: true,
     });
     await assert.rejects(rpc({ op: 'claimMail' }, ticket()), { status: 403 });
-    let link;
+    let pin;
     const api = accounts({
       rpc,
       keys,
       allowPlus: true,
-      send: async (_, proof) => (link = proof.link),
+      send: async (_, proof) => (pin = proof),
       prepareMail: async () => {},
     });
     const { nonce } = await api.start(email, 'fixture');
-    const old = await api.verify(email, link, nonce);
+    const old = await api.verify(email, pin, nonce);
     const token = ticket();
     const settings = {
       action: 'reminder',

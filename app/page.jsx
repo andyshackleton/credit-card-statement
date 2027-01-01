@@ -40,7 +40,7 @@ const faq = [
   {
     title: 'Is it free?',
     content:
-      'Verify your email to check three different statements each calendar month, one at a time. Open the email link the first time. After that, enter a new code for every Free upload. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
+      'Verify your email to check three different statements each calendar month, one at a time. We’ll email you an 8-digit code for each Free upload. You can use different cards. Reopening the same PDF this month is free. Plus has no monthly check limit during the preview. No payment is taken.',
   },
   {
     title: 'Where do I find my statement?',
@@ -60,7 +60,7 @@ const faq = [
   {
     title: 'How do I return next month?',
     content:
-      'Use the same email address on your next visit. Once verified, you’ll receive a code for each Free upload. With Plus, sign in to see your saved figures in My Progress or explore payments in My Plan without choosing a PDF. During the same visit, Free lets you reopen your last report in this tab without another code. After refreshing, closing the tab or signing out, choose the PDF again.',
+      'Use the same email address on your next visit. You’ll receive a code for each Free upload. With Plus, sign in to see your saved figures in My Progress or explore payments in My Plan without choosing a PDF. During the same visit, Free lets you reopen your last report in this tab without another code. After refreshing, closing the tab or signing out, choose the PDF again.',
   },
   {
     title: 'Will you tell me what to pay?',
@@ -943,7 +943,7 @@ export default function App() {
                   [
                     FileCheck2,
                     'My Progress',
-                    'Choose a text-based PDF. Follow the link on your first check, then use a new code for each Free upload. Your PDF stays on this device.',
+                    'Choose a text-based PDF. Enter the 8-digit code we email you for each Free upload. Your PDF stays on this device.',
                   ],
                   [
                     ChartSpline,

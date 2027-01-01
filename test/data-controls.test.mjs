@@ -79,7 +79,7 @@ test(
     async function login(address) {
       const { nonce } = await api.start(address, ticket(), true);
       const code = mail.get(address);
-      let token = await api.verify(address, typeof code === 'string' ? code : code.link, nonce, true);
+      let token = await api.verify(address, code, nonce, true);
       let guard = keys.tag('guard', token);
       const run = async (action, values = {}) => {
         const next = action === 'enable' ? ticket() : null;

@@ -124,8 +124,24 @@
   font: inherit;
 }
 
+.verifyForm input[autocomplete='one-time-code'] {
+  font-size: 1.45rem;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.verifyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.verifyActions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .verifyForm .senderNote {
-  margin: 0 0 16px;
+  margin: 16px 0 0;
   overflow-wrap: anywhere;
 }
 .verifyActions .link {

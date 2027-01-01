@@ -30,7 +30,7 @@ def exercise(browser, plus, event):
             action = request.post_data_json["action"]
             actions.append(action)
             if action == "start":
-                return route.fulfill(json={"sent": True, "flow": "example"})
+                return route.fulfill(json={"sent": True})
             if action in ("verify", "status"):
                 return route.fulfill(json=account)
             if action == "logout":
@@ -46,10 +46,13 @@ def exercise(browser, plus, event):
     page.locator(".mobileHow").click()
     page.locator("input[type=email]").fill("fictional@example.org")
     page.locator("dialog[open] button[type=submit]").click()
-    page.locator("input[autocomplete=one-time-code]").fill("12345678")
-    page.locator("dialog[open] button[type=submit]").click()
+    pin = page.locator('input[autocomplete="one-time-code"][inputmode=numeric]')
+    pin.fill("0123456")
+    assert actions == ["start"]
+    pin.fill("0123 4567")
     dashboard = page.locator(".memberSpace" if plus else ".freeDashboard")
     dashboard.wait_for()
+    assert actions.count("verify") == 1
     dashboard.get_by_role("button", name="Privacy", exact=True).click()
     page.locator(".privacyDetails summary").last.click()
     page.locator(".privacyDetails details[open]").wait_for()

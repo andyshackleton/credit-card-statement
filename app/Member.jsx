@@ -34,21 +34,24 @@ export function nextCard(cards) {
 
 export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
   const [email, setEmail] = useState(initialEmail),
-    [flow, setFlow] = useState(''),
+    [sent, setSent] = useState(false),
     [pin, setPin] = useState(''),
     [error, fail] = useState(''),
-    [manual, paste] = useState(false);
+    [retryAfter, setRetryAfter] = useState(0);
   const sending = useRef(false),
-    verifying = useRef(false);
-  const sent = !!flow;
+    verifying = useRef(false),
+    field = useRef(null);
   async function start() {
-    if (sending.current) return;
+    if (sending.current || verifying.current) return;
     sending.current = true;
     setBusy('Sending…');
     fail('');
     try {
-      const result = await request('start', { email, upload: hasFile });
-      setFlow(result.flow);
+      await request('start', { email, upload: hasFile });
+      setPin('');
+      setSent(true);
+      setRetryAfter(Date.now() + 60000);
+      requestAnimationFrame(() => field.current?.focus());
     } catch (e) {
       fail(e.message);
     } finally {
@@ -59,46 +62,45 @@ export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
   useEffect(() => {
     if (initialEmail && hasFile) start();
   }, []);
-  async function complete(value, channel) {
-    if (verifying.current) return;
+  useEffect(() => {
+    if (!retryAfter) return;
+    const timer = setTimeout(() => setRetryAfter(0), Math.max(0, retryAfter - Date.now()));
+    return () => clearTimeout(timer);
+  }, [retryAfter]);
+  async function complete(value) {
+    if (verifying.current || sending.current || !/^\d{8}$/.test(value)) return;
     verifying.current = true;
     const started = Date.now();
     setBusy('Checking…');
     fail('');
     try {
       const current = await request('verify', { email, code: value, upload: hasFile });
-      channel?.postMessage('confirmed');
       setBusy('');
       done(current, email, started);
     } catch (e) {
-      channel?.postMessage('invalid');
       fail(e.message);
+      setPin('');
       verifying.current = false;
       setBusy('');
+      requestAnimationFrame(() => field.current?.focus());
     }
   }
-  useEffect(() => {
-    if (!flow || !window.BroadcastChannel) return;
-    const channel = new BroadcastChannel('statement-check-' + flow);
-    channel.onmessage = (event) => {
-      const secret = event.data?.secret;
-      if (typeof secret === 'string' && /^[a-f0-9]{64}$/.test(secret)) complete(secret, channel);
-    };
-    return () => channel.close();
-  }, [flow]);
+  function enterCode(event) {
+    if (verifying.current || sending.current) return;
+    const digits = event.target.value.replace(/[\s-]/g, '');
+    if (!/^\d{0,8}$/.test(digits)) {
+      fail('Enter just the 8 digits from the email.');
+      return;
+    }
+    fail('');
+    setPin(digits);
+    if (digits.length === 8) complete(digits);
+  }
   function submit(event) {
     event.preventDefault();
     if (busy) return;
     if (!sent) return start();
-    if (manual) {
-      const prefix = location.origin + '/verify#' + flow + '.';
-      if (!pin.startsWith(prefix) || !/^[a-f0-9]{64}$/.test(pin.slice(prefix.length))) {
-        fail('Paste the latest verification link from your email.');
-        return;
-      }
-      return complete(pin.slice(prefix.length));
-    }
-    return complete(pin);
+    complete(pin);
   }
   return (
     <form className="verifyForm" method="post" onSubmit={submit}>
@@ -106,112 +108,93 @@ export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
         <Mail size={18} />
         Free &amp; Plus
       </div>
-      <h2 id="title">
-        {sent ? 'Check your email' : hasFile ? 'Check your statement' : 'Sign in with email'}
-      </h2>
-      {hasFile && (
+      <h2 id="title">{sent ? 'Enter your code' : hasFile ? 'Check your statement' : 'Sign in with email'}</h2>
+      {hasFile && !sent && (
         <div className="readyFile">
           <LockKeyhole size={16} />
-          PDF selected · Still on this device
+          Your PDF stays on this device
         </div>
       )}
-      <p>
-        {sent
-          ? (initialEmail && initialEmail === email
-              ? 'Enter the new 8-digit code sent to ' + email + '.'
-              : 'We’ve emailed ' +
-                email +
-                '. Open the verification link in this browser, or enter the 8-digit code if you’ve verified before.') +
-            ' It expires in 10 minutes.'
-          : 'New here? We’ll send a verification link. If you’ve verified before, we’ll send an 8-digit code.'}
-      </p>
-      {previewSender && (
-        <p className="smallPrint senderNote">
-          Preview emails come from <strong>{senderAddress}</strong>.
-        </p>
-      )}
       {sent ? (
-        manual ? (
+        <>
+          <p>
+            We sent a code to <strong>{email}</strong>. It expires in 10 minutes.
+          </p>
           <Input
-            key="link"
-            label="Verification link"
-            autoComplete="off"
-            required
-            value={pin}
-            onChange={(e) => setPin(e.target.value.trim())}
-            autoFocus
-          />
-        ) : (
-          <Input
-            key="pin"
-            label="Sign-in code"
+            key="code"
+            ref={field}
+            type="text"
+            name="code"
+            label="8-digit code"
             autoComplete="one-time-code"
             inputMode="numeric"
-            required
             pattern="[0-9]{8}"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
             value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+            readOnly={!!busy}
+            onChange={enterCode}
             autoFocus
           />
-        )
+          <p className="smallPrint" role="status">
+            {busy || 'We’ll continue automatically.'}
+          </p>
+        </>
       ) : (
-        <Input
-          key="email"
-          type="email"
-          label="Email address"
-          autoComplete="email"
-          required
-          value={email}
-          maxLength={254}
-          onChange={(e) => setEmail(e.target.value)}
-          autoFocus
-        />
+        <>
+          <p>We’ll email you an 8-digit code to {hasFile ? 'open your statement' : 'sign in'}.</p>
+          <Input
+            key="email"
+            type="email"
+            label="Email address"
+            autoComplete="email"
+            required
+            value={email}
+            readOnly={!!busy}
+            maxLength={254}
+            onChange={(e) => setEmail(e.target.value)}
+            autoFocus
+          />
+        </>
       )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <Button type="submit" className="cta compact" disabled={!!busy}>
-        {busy ||
-          (sent ? (manual ? 'Verify link' : hasFile ? 'Check statement' : 'Sign in') : 'Continue with email')}
-        <ArrowRight size={17} />
-      </Button>
       {sent ? (
-        <div className="verifyActions">
-          {(!initialEmail || initialEmail !== email) && (
+        <>
+          <div className="verifyActions">
             <button
               type="button"
               className="link"
               disabled={!!busy}
               onClick={() => {
-                paste(!manual);
+                setSent(false);
                 setPin('');
                 fail('');
               }}
             >
-              {manual ? 'Enter a code' : 'Link opened elsewhere? Paste it here'}
+              Change email
             </button>
-          )}
-          <button
-            type="button"
-            className="link"
-            disabled={!!busy}
-            onClick={() => {
-              setFlow('');
-              setPin('');
-              paste(false);
-              fail('');
-            }}
-          >
-            Change email or request a new email
-          </button>
-        </div>
+            <button type="button" className="link" disabled={!!busy || !!retryAfter} onClick={start}>
+              {retryAfter ? 'Resend in 1 min' : 'Resend code'}
+            </button>
+          </div>
+          {previewSender && <p className="smallPrint senderNote">Sent by {senderAddress}</p>}
+        </>
       ) : (
-        <p className="smallPrint">
-          Free includes three different statements each month. Each new upload needs email confirmation, even
-          if you’ve checked that PDF before.
-        </p>
+        <>
+          <Button type="submit" className="cta compact" disabled={!!busy}>
+            {busy || 'Email me a code'} <ArrowRight size={17} />
+          </Button>
+          {hasFile && (
+            <p className="smallPrint">
+              Free includes three different statements a month. Each upload needs a new code.
+            </p>
+          )}
+        </>
       )}
     </form>
   );
