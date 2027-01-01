@@ -79,10 +79,19 @@ test('private results require a verified owner visit, Plus and matching revision
       status: 401,
     });
     const { raw, profile } = await service.signIn(email, pin, nonce);
+    assert.equal(profile.plus, false);
+    assert.equal(profile.trialSetup, email === owner ? true : undefined);
     assert.ok(!profile.privateTrial);
+    await assert.rejects(service.run(raw, { action: 'enable', guard: profile.guard }, ticket()), {
+      status: 403,
+    });
     await assert.rejects(service.run(raw, { ...request, guard: profile.guard }), { status: 403 });
     const token = ticket();
     const plus = await service.run(raw, { action: 'enable', guard: profile.guard, consent: true }, token);
+    assert.equal(plus.trialSetup, undefined);
+    assert.equal(plus.plus, true);
+    const refreshed = await service.run(token, { action: 'status', guard: plus.guard });
+    assert.deepEqual(refreshed, plus);
     assert.ok(service.validVisit(token, plus.guard));
     assert.ok(!service.validVisit(token, profile.guard));
     return { token, ...plus };

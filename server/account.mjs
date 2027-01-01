@@ -150,6 +150,8 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail, owne
       }
       return {
         ...result,
+        // Offer setup after verification. Only explicit consent can enable saved history.
+        ...(privateVisit && allowPlus && { trialSetup: true }),
         left: state.left,
         reset: state.reset,
         uploads: state.uploads,

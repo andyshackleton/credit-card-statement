@@ -374,10 +374,13 @@ export default function App() {
     visitEmail.current = email;
     authEpoch.current++;
     setProfile(user);
-    if (pending.current) continueWithFile(user);
-    else {
+    if (pending.current) {
+      // Keep the verified upload available whichever plan the owner chooses.
+      if (user.trialSetup && !profile) setModal('trialUpload');
+      else continueWithFile(user);
+    } else {
       go('member');
-      if (modal === 'plusSignIn' && !user.plus && user.canEnable) invite();
+      if ((modal === 'plusSignIn' || user.trialSetup) && !user.plus && user.canEnable) invite();
     }
   }
   async function commit(user, action, values = {}) {
@@ -463,6 +466,10 @@ export default function App() {
       const current = await commit(profile, 'enable', { consent: true });
       authEpoch.current++;
       clearFreeReport();
+      if (modal === 'trialUpload') {
+        setBusy('');
+        return await continueWithFile(current);
+      }
       if (data && data !== example) {
         const row = summarise(data);
         let id = null;
@@ -578,7 +585,7 @@ export default function App() {
       setModal('pickCard');
       return;
     }
-    readSelected(user, user.plus ? intent.current || 1 : null);
+    return readSelected(user, user.plus ? intent.current || 1 : null);
   }
   async function readSelected(user, id) {
     const epoch = authEpoch.current;
@@ -1051,10 +1058,11 @@ export default function App() {
               busy={busy}
               setBusy={setBusy}
             />
-          ) : modal === 'consent' ? (
+          ) : modal === 'consent' || modal === 'trialUpload' ? (
             <Consent
-              withReport={!!data && data !== example}
-              decline={closeModal}
+              trialSetup={profile?.trialSetup}
+              withReport={modal === 'trialUpload' || (!!data && data !== example)}
+              decline={modal === 'trialUpload' ? () => continueWithFile(profile) : closeModal}
               {...{ busy, enable, error }}
             />
           ) : modal === 'batch' && batch && profile?.plus ? (

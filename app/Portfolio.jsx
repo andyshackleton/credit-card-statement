@@ -951,7 +951,7 @@ export function FreeDashboard({
       : left
         ? 'Choose a PDF'
         : 'Reopen a PDF';
-  const offer = demo ? 'Explore Plus' : 'Try Plus';
+  const offer = demo ? 'Explore Plus' : profile.trialSetup ? 'Set up private trial' : 'Try Plus';
   const allowanceInfo = (
     <div className="freeMeter">
       <span className="checkMeter" aria-hidden="true">
@@ -1054,6 +1054,14 @@ export function FreeDashboard({
         {error && (
           <p className="error" role="alert">
             {error}
+          </p>
+        )}
+        {profile?.trialSetup && (
+          <p>
+            <button className="link" disabled={!!busy} onClick={upgrade}>
+              {offer} <ArrowRight size={16} />
+            </button>{' '}
+            Free asks for a code for each upload.
           </p>
         )}
         {sample && view === 'progress' && canReopen && (
@@ -1346,7 +1354,7 @@ export function FreeDashboard({
           </button>
           {(demo || profile.canEnable) && (
             <button className="link" onClick={upgrade}>
-              {demo ? 'Track multiple cards with Plus' : 'Try Plus'} <ArrowRight size={16} />
+              {demo ? 'Track multiple cards with Plus' : offer} <ArrowRight size={16} />
             </button>
           )}
           {privacy && (

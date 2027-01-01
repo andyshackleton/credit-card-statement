@@ -216,14 +216,22 @@ export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail =
   );
 }
 
-export function Consent({ enable, decline, busy, error, withReport }) {
+export function Consent({ enable, decline, busy, error, withReport, trialSetup }) {
   return (
     <>
       <div className="eyebrow">
         <WalletCards size={18} />
         Plus preview · £0
       </div>
-      <h2 id="title">{withReport ? 'Save my progress with Plus' : 'Set up Plus'}</h2>
+      <h2 id="title">
+        {trialSetup ? 'Set up your private trial' : withReport ? 'Save my progress with Plus' : 'Set up Plus'}
+      </h2>
+      {trialSetup && (
+        <p>
+          Start Plus to compare repayment methods in My Plan. You’ve already signed in, so you can add
+          statements without another code during this visit.
+        </p>
+      )}
       <p>
         {withReport
           ? 'Save this statement and track your cards month by month.'
