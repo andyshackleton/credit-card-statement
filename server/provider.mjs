@@ -1,6 +1,7 @@
 import { processPayments, enableSchedule } from './payment-mail.mjs';
 import { gateway } from './gateway.mjs';
 import { senderAddress, previewSender } from '../app/sender.mjs';
+import { trialOwner } from './trial.mjs';
 import { accounts } from './account.mjs';
 import { secrets } from './security.mjs';
 
@@ -75,6 +76,7 @@ export function backend(oidcToken) {
         if (!local) await enableSchedule(oidcToken);
       },
       send,
+      owner: trialOwner(process.env),
       allowPlus: process.env.SC_PLUS_PREVIEW === '1',
     }),
   };

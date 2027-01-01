@@ -10,14 +10,22 @@ Use Node.js 20.9 or newer. Run `npm ci`, then `npm run dev`. Open http://localho
 
 - The React interface and local Arc UI components live in `app/`. The 02A SVG wordmark and icon are in `public/`.
 - `app/reader.js` loads the existing PDF.js reader and worker only when a file is selected. Keep the worker and library versions paired.
-- The report and standalone tools share the statement parser, payoff model and card comparison modules under `public/`. The nine guide URLs and their calculators remain static.
+- The report and standalone tools share the statement parser, payoff model and card metadata helpers under `public/`. The nine guide URLs and their calculators remain static.
 - Export only the first statement’s recognised figures. Never log PDFs, parsed text, raw fingerprints, email addresses, verification codes or cookies.
+
+## Private repayment trial
+
+The ordinary My Plan flow only models amounts entered or explicitly selected by the user, including their saved scenarios. The two-card demo uses fictional data. Keep repayment methods in the public guides limited to fictional worked examples.
+
+For a private trial, set the server-only sensitive variable `SC_TRIAL_OWNER` to one email address on Vercel Preview for `preview/statement-check-02a` only. It defaults to disabled. Rebuild the preview after configuration changes. Email verification issues a session-bound guard for the matching address. The server requires this guard, the session cookie, a current Plus account and the matching history revision for each calculation. The trial grants no access to other accounts.
+
+Open My Plan, expand Private trial and select at least two cards with current single-rate statements from the same month. Enter a monthly budget. The server reads the current user's saved figures, compares the two allocation methods and returns the illustration without updating history, payments or reminders. Results are temporary. Use a private mailbox and your own figures only.
 
 ## Preview checks
 
 1. Try a sample on desktop and mobile. Check the How it works dialog, collapse and restore the mobile menu, and switch between Statement and Repayments.
 2. Check a supported text-based PDF against its page references. Look for minimum payment, dates, balance movements, credit usage, interest and rates. Verify any conflicting figures are flagged.
-3. Test the 12-month purchase example, monthly payment slider, full range and time-to-clear mode. Compare multiple cards, change the budget, try a duplicate and remove a card.
+3. Test the 12-month purchase example, monthly payment slider in both directions and time-to-clear mode with no preselected duration. Verify blank inputs on a fresh account, explicit reuse of prior payments, independent amounts per card and unchanged saved scenarios. Run `python test/payment-scenarios.py` against a local build on 127.0.0.1:3501 to check sample and mocked Plus flows.
 4. Review print output, CSV and JSON. On Free, set a payment, close the report and reopen it twice. Check that the payment stays set, uploads and allowance stay unchanged and no code is sent. Clear the report and check that resuming is unavailable. Repeat with refresh and sign-out. Plus history should survive refresh.
 5. Check the guides, purchase planner, rate change calculator and return links. Use synthetic or redacted PDFs when reporting problems.
 6. In Plus, open Payment alerts in My Progress. Test different lead times per card and Off. In-app alerts run from the selected UK date through the due date. They use the latest statement and cannot confirm payment. Import the optional one-off calendar file for a 9 am UK reminder. This file omits names, balances and contact details. Change or remove imported events in the calendar itself. The fictional preview never sends emails. Switch email on for only one card and test its separate due-date option.

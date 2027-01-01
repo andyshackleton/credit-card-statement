@@ -1,3 +1,4 @@
+import { trial } from './trial.mjs';
 import { dataCopy } from '../app/data-copy.mjs';
 import { mailJobs } from './payment-mail.mjs';
 import { historyChange, nickname } from '../app/records.mjs';
@@ -31,7 +32,7 @@ const errors = {
   quota: [429, 'All three checks used. Reopen a checked PDF or try again next month.'],
   invalid: [400, 'Check the details and try again.'],
 };
-export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
+export function accounts({ rpc, keys, send, allowPlus = false, prepareMail, owner = null }) {
   const { tag, seal, open } = keys;
   async function call(payload) {
     const result = await rpc(payload);
@@ -88,10 +89,18 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
     requireValue(result.ok === true, invalid, 401);
     return raw;
   }
+  // Only successful email verification can issue the owner variant of the visit guard.
+  const ownerGuard = (token) => owner && tag('private-trial', token, owner);
+  async function signIn(address, pin, nonce, upload) {
+    const raw = await verify(address, pin, nonce, upload);
+    const guard = owner && normalise(address) === owner ? ownerGuard(raw) : tag('guard', raw);
+    return { raw, profile: await run(raw, { action: 'status', guard }) };
+  }
   async function run(token, body, replacement) {
     requireValue(validToken(token), expired, 401);
     const session = tag('ticket', token),
-      guard = tag('guard', token);
+      privateVisit = !!owner && same(ownerGuard(token), body.guard),
+      guard = privateVisit ? ownerGuard(token) : tag('guard', token);
     const { action } = body;
     if (action === 'logout') {
       await call({ op: 'logout', session });
@@ -105,8 +114,9 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       if (erased.deleted !== true) throw Error('Deletion not confirmed');
       return { deleted: true };
     }
+    if (action === 'trial') requireValue(privateVisit, 'Private trial unavailable.', 403);
     const write = ['add', 'import', 'edit', 'remove', 'reminder', 'plan', 'names'].includes(action);
-    requireValue(write || ['status', 'enable', 'check', 'resume', 'export'].includes(action));
+    requireValue(write || ['status', 'enable', 'check', 'resume', 'export', 'trial'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);
     if (action === 'enable') requireValue(validToken(replacement));
@@ -126,7 +136,9 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       lastVerifiedAt: state.lastVerifiedAt,
       inactiveAt: state.inactiveAt,
       signedIn: true,
-      guard: action === 'enable' ? tag('guard', replacement) : guard,
+      guard:
+        action === 'enable' ? (privateVisit ? ownerGuard(replacement) : tag('guard', replacement)) : guard,
+      ...(privateVisit && plus && { privateTrial: true }),
       plus,
       canEnable: allowPlus,
     };
@@ -149,6 +161,12 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       throw Error('Invalid history state');
     const history = sealed ? open(id, version, sealed) : [];
     let cards = Array.isArray(history) ? history : history.cards;
+    if (action === 'trial') {
+      requireValue(body.version === version, stale, 409);
+      const result = trial(cards, body.ids, body.amount);
+      if (result.error) throw new AccountError(400, result.error);
+      return result;
+    }
     let { email, displayName, target } = history;
     const existing = action === 'reminder' && cards.find((c) => c.id === body.card);
     if (write) {
@@ -213,7 +231,9 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
   return {
     start,
     verify,
+    signIn,
     run,
-    validVisit: (token, guard) => validToken(token) && same(tag('guard', token), guard),
+    validVisit: (token, guard) =>
+      validToken(token) && (same(tag('guard', token), guard) || same(ownerGuard(token), guard)),
   };
 }

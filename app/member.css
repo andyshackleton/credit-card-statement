@@ -1106,3 +1106,16 @@ dialog.importDialog {
     padding-inline: 16px;
   }
 }
+
+.trial {
+  margin: 1.5rem 0;
+  overflow-wrap: anywhere;
+}
+.trial summary { cursor: pointer; font-weight: 600; }
+.trial p, .trial .accountGrid { margin-top: 1rem; }
+.trial small { display: block; }
+.trial fieldset { border: 0; padding: 0; min-width: 0; margin: 1.25rem 0; }
+.trial fieldset > label { display: block; margin: .8rem 0; }
+.trial input[type=checkbox] { width: 1rem; height: 1rem; margin-right: .6rem; accent-color: #793b99; }
+.trial button { margin-top: 1rem; }
+.trial [role=alert] { color: #8b254c; }

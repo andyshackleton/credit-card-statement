@@ -4,7 +4,7 @@ export const labels = {
   paymentsReceived: 'Payments received',
   groupedCharges: 'New transactions, fees and charges',
   creditLimit: 'Credit limit',
-  availableCredit: 'Available to spend',
+  availableCredit: 'Available credit',
   estimatedInterest: 'Next month’s estimated interest',
   interest: 'Interest charged',
   fees: 'Fees charged',
@@ -51,11 +51,4 @@ export function purchaseSchedule(amount, rate) {
     };
   });
   return { rows, payment, interest: plan.interest, total: plan.total };
-}
-export function defaultBudget(reports) {
-  const sum = (fn) => reports.reduce((acc, r) => acc + Math.round((fn(r) ?? 0) * 100), 0);
-  const minimum = sum((r) => r.metrics.minimum?.value);
-  const recent = sum((r) => r.payment?.value);
-  const useRecent = reports.every((r) => r.payment?.value > 0) && recent >= minimum;
-  return { amount: (useRecent ? recent : minimum) / 100, useRecent };
 }

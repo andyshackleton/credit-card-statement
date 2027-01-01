@@ -11,7 +11,8 @@ test('a checked Free statement matches the same card in the demo and saved Plus 
   const demo = cards[0][5];
   assert.equal(free.period, 'December 2026');
   assert.equal(free.row.due, '25 Jan 2027');
-  assert.equal(free.start, '350');
+  assert.equal(free.start, '');
+  assert.equal(free.lastPayment, '350');
   for (const key of ['opening', 'closing', 'paid', 'spent', 'charges', 'minimum', 'rate']) {
     assert.equal(free.row[key], demo[key], key);
   }

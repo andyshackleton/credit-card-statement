@@ -1,11 +1,11 @@
-import {projectionLimit,monthlyInterestRate} from './payoff.mjs';
+import {monthlyInterestRate} from './payoff.mjs';
 
 const cardNames = [
   [/\b(?:amex|american express)\b/i, 'American Express'],
   [/\bbarclaycard\b/i, 'Barclaycard'],
   [/\b(?:hsbc|first direct|lloyds|halifax|natwest|rbs|santander|nationwide|tesco bank|virgin money|capital one|mbna|aqua|marbles|zopa|monzo|vanquis|bank of scotland|john lewis|newday|pulse|asda money)\b/i, null],
 ];
-const pence = amount => Math.round(amount * 100);
+
 
 export async function statementHash(value) {
   const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value;
@@ -49,42 +49,4 @@ export function comparisonCard(report, number) {
     reason = 'This statement shows promotional or different rates. This comparison uses one confirmed, fixed rate per card.';
   }
   return {label, balance, minimum, statementDate, rate, reason};
-}
-
-export function compareRepayments(cards, budget, method) {
-  const monthlyBudget = pence(budget);
-  const debts = cards.map(card => ({
-    balance: pence(card.balance.value), minimum: pence(card.minimum.value), rate: monthlyInterestRate(card.rate.value,card.rate.basis),
-    label: card.label, cleared: 0, firstPayment: 0,
-  }));
-  const minimum = debts.reduce((sum, debt) => sum + debt.minimum, 0);
-  if (monthlyBudget < minimum) return {shortfall: (minimum - monthlyBudget) / 100};
-  let interest = 0;
-  for (let month = 1; month <= projectionLimit; month++) {
-    let available = monthlyBudget;
-    const active = debts.filter(debt => debt.balance > 0);
-    for (const debt of active) {
-      const charge = Math.round(debt.balance * debt.rate);
-      debt.balance += charge;
-      interest += charge;
-    }
-    active.sort(method === 'avalanche'
-      ? (a,b) => b.rate - a.rate || a.balance - b.balance
-      : (a,b) => a.balance - b.balance || b.rate - a.rate);
-    for (const debt of active) {
-      const payment = Math.min(debt.balance, debt.minimum);
-      debt.balance -= payment;
-      available -= payment;
-      if (month === 1) debt.firstPayment = payment;
-    }
-    for (const debt of active) {
-      const extra = Math.min(debt.balance, available);
-      debt.balance -= extra;
-      available -= extra;
-      if (month === 1) debt.firstPayment += extra;
-      if (debt.balance === 0) debt.cleared = month;
-    }
-    if (debts.every(debt => debt.cleared)) return {months: month, interest: interest / 100, debts};
-  }
-  return {months: null};
 }

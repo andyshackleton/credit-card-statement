@@ -1,3 +1,4 @@
+import { ResultsNote } from './ResultsNote';
 import {
   ArrowRight,
   ChartSpline,
@@ -350,10 +351,11 @@ export function Journey({
               ))}
             </div>
           )}
+          {!progress && <ResultsNote />}
           <div className="journeyEnd">
             <p>
               Estimates assume a fixed {december.rate}% annual rate, monthly payments and no new spending or
-              fees. You choose the figures. We don’t give personal financial advice.
+              fees. This example uses fictional statements.
             </p>
             <button
               className="link"

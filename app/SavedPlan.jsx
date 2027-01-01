@@ -1,3 +1,4 @@
+import { ResultsNote } from './ResultsNote';
 import { useState, useRef, useEffect } from 'react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
@@ -9,14 +10,7 @@ import { sampleToday } from './portfolio.mjs';
 import { todayUK } from './reminders.mjs';
 
 function initial(cards) {
-  return Object.fromEntries(
-    cards.map((c) => {
-      const row = c.rows.at(-1);
-      const last = row.paymentsReceived;
-      const amount = c.payment ?? (last > 0 && last <= row.balance && !(last < row.minimum) ? last : null);
-      return [c.id, String(pounds(amount) ?? '')];
-    }),
-  );
+  return Object.fromEntries(cards.map((c) => [c.id, String(pounds(c.payment) ?? '')]));
 }
 function Checks({ row, assumption, change }) {
   return (
@@ -182,7 +176,8 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
           const row = c.rows.at(-1),
             check = checks[c.id] || {},
             estimate = estimates[i];
-          const invalid = paymentError(row, toPence(draft[c.id]));
+          const invalid = draft[c.id] && paymentError(row, toPence(draft[c.id]));
+          const last = row.paymentsReceived;
           return (
             <div key={c.id}>
               <div className="scenarioRow">
@@ -219,7 +214,19 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
                     }}
                   />
                 </div>
-                {invalid && <p role="alert">{draft[c.id] ? invalid : 'Enter a monthly payment.'}</p>}
+                {last > 0 && !paymentError(row, last) && (
+                  <button
+                    className="link useLast"
+                    disabled={saving}
+                    onClick={() => {
+                      change();
+                      edit({ ...draft, [c.id]: String(pounds(last)) });
+                    }}
+                  >
+                    Use last payment {gbp(pounds(last))}
+                  </button>
+                )}
+                {invalid && <p role="alert">{invalid}</p>}
               </div>
               {(estimate.needsCheck || checks[c.id]) && (
                 <Checks
@@ -304,9 +311,13 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
           </>
         ) : (
           <p>
-            {estimates.some((e) => e.month !== estimates[0].month)
-              ? 'The latest statements cover different months. A combined estimate needs the same month for each balance.'
-              : 'A combined estimate needs a valid payment and a current single-rate statement for each balance.'}
+            {active.some((c) => !draft[c.id])
+              ? active.length === 1
+                ? 'Choose a monthly payment to see the estimate.'
+                : 'Enter an amount for each card to see the combined estimate.'
+              : estimates.some((e) => e.month !== estimates[0].month)
+                ? 'The latest statements cover different months. A combined estimate needs the same month for each balance.'
+                : 'A combined estimate needs a valid payment and a current single-rate statement for each balance.'}
           </p>
         )}
         {(active.length > 1 || !result) && (
@@ -315,8 +326,10 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
               <div key={estimate.id}>
                 <dt>{cardName(active[i])}</dt>
                 <dd>
-                  {estimate.reason ||
-                    monthLabel(estimate.finish) + ' · ' + gbp(estimate.interest, true) + ' interest'}
+                  {!draft[active[i].id] && !estimate.needsCheck
+                    ? 'No payment entered'
+                    : estimate.reason ||
+                      monthLabel(estimate.finish) + ' · ' + gbp(estimate.interest, true) + ' interest'}
                 </dd>
               </div>
             ))}
@@ -342,13 +355,14 @@ export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) 
           {message ||
             (changed
               ? selectedCard
-                ? 'Unsaved payment for this card.'
-                : 'Unsaved scenario. Only payment amounts and your target month are saved.'
+                ? 'Unsaved amount for this card.'
+                : 'Unsaved scenario. Choose Save scenario to keep the amounts and target month.'
               : saved
                 ? 'Your saved scenario.'
                 : 'Enter an amount to explore your payments.')}
         </p>
       </section>
+      <ResultsNote />
       <p className="explainPlan">
         Illustration only. Each estimate starts from the statement balance, with the first payment the
         following month. It assumes unchanged rates, no new spending or fees and fixed payments that stop as

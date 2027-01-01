@@ -25,13 +25,13 @@ const groups = [
     'Paying off a balance',
     [
       [7, 'How to pay off credit card debt'],
-      [8, 'Smallest balance or highest rate first?'],
+      [8, 'Snowball and avalanche explained'],
     ],
   ],
   [
     'Other calculators',
     [
-      [5, 'Plan a credit card purchase', '#purchase-planner-title'],
+      [5, 'Estimate the cost of a purchase', '#purchase-planner-title'],
       [4, 'Explore an interest rate change', '#bank-rate-title'],
     ],
   ],

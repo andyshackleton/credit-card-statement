@@ -226,9 +226,8 @@ function SaveReport({ data, dialogRef: ref }) {
     </>
   );
 }
-export function StatementDetails({ data, profile, cardId, sync, close, replace, addFiles, choose, forget }) {
+export function StatementDetails({ data, profile, cardId, sync, close, replace, addFiles, forget }) {
   const saveDialog = useRef(null);
-  const [single, setSingle] = useState(null);
   const stored = profile?.cards?.find((c) => c.id === cardId);
   const rows = stored?.rows ?? [];
   const saved = stored?.payment ?? null;
@@ -248,12 +247,6 @@ export function StatementDetails({ data, profile, cardId, sync, close, replace, 
       setSaving(false);
     }
   }
-  async function addCard(report, id) {
-    const row = summarise(report);
-    if (!row || !id) throw Error('Choose a statement with a clear date, balance and an available card.');
-    await sync('add', { row, card: id });
-  }
-
   return (
     <>
       <header className="wrap top">
@@ -318,17 +311,7 @@ export function StatementDetails({ data, profile, cardId, sync, close, replace, 
         )}
         <details className="pdfTool">
           <summary>More repayment tools</summary>
-          <Plan data={data} onEstimate={setSingle} standalone initialExtra={0} saved={saved} />
-          {profile.plus && (
-            <Multi
-              saveCard={addCard}
-              available={profile.cards}
-              primaryCard={cardId}
-              single={single}
-              data={data}
-              choose={choose}
-            />
-          )}
+          <Plan data={data} saved={saved} />
         </details>
         <Purchase data={data} />
         <button className="link pdfLink" onClick={close} disabled={saving}>
@@ -347,7 +330,6 @@ export default function Report({ data, page, navigate, choose, guides, initialPl
     navigate('cards');
   }
   const saveDialog = useRef(null);
-  const [single, setSingle] = useState(null);
 
   const plan = page !== 'overview',
     multi = page === 'cards';
@@ -407,7 +389,7 @@ export default function Report({ data, page, navigate, choose, guides, initialPl
             {!singleView && (
               <Button className="cta compact own" onClick={choose}>
                 <FolderOpen size={17} />
-                {multi ? 'Choose first PDF' : 'Use my statement'}
+                Use my statement
               </Button>
             )}
             <SaveReport data={data} dialogRef={saveDialog} />
@@ -455,10 +437,10 @@ export default function Report({ data, page, navigate, choose, guides, initialPl
             </button>
           </div>
           <div hidden={multi} className={singleView ? 'pane singlePlan' : undefined}>
-            <Plan data={data} onEstimate={setSingle} standalone initialExtra={0} />
+            <Plan data={data} />
           </div>
           <div hidden={!multi}>
-            <Multi available={[]} single={single} data={data} choose={choose} />
+            <Multi />
           </div>
         </div>
         {!multi && (

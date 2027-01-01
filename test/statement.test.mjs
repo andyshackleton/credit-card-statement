@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseStatement } from '../public/parser.mjs';
 import { projectPayoff, paymentForMonths } from '../public/payoff.mjs';
-import { comparisonCard, comparisonDetails, compareRepayments } from '../public/card-comparison.mjs';
+import { compareRepayments } from '../server/trial.mjs';
+import { comparisonCard, comparisonDetails } from '../public/card-comparison.mjs';
 import { example, secondExample } from '../app/sample.mjs';
-import { exportData, purchaseSchedule, defaultBudget } from '../app/report-data.mjs';
+import { exportData, purchaseSchedule } from '../app/report-data.mjs';
 
 test('sample reconciles payments and charges to the penny', () => {
   assert.equal(example.balanceChange, 250);
@@ -70,8 +71,6 @@ test('identifies duplicates and promotions without the transaction text in outpu
 test('snowball and avalanche on the same total monthly budget', () => {
   const reports = [example, secondExample],
     cards = reports.map((r, i) => comparisonCard(r, i + 1));
-  assert.equal(defaultBudget(reports).amount, 87);
-  assert.equal(defaultBudget([example, { ...secondExample, payment: { value: 25 } }]).amount, 375);
   assert.equal(compareRepayments(cards, 50, 'snowball').shortfall, 37);
   const a = compareRepayments(cards, 375, 'snowball'),
     b = compareRepayments(cards, 375, 'avalanche');
@@ -99,6 +98,8 @@ test('all guides keep their URLs, 02A branding, calculators and local links', ()
     assert.ok(
       menu.includes(name) && html.includes('/statement-check-02a.svg') && html.includes('/mark-02a.svg'),
     );
+    assert.equal(html.match(/class="guide-note"/g)?.length, 1);
+    assert.ok(html.includes('/terms.html') && html.includes('moneyhelper.org.uk/'));
     for (const [, path] of html.matchAll(/(?:href|src)="(\/[^"#]*)/g))
       assert.ok(fs.existsSync('public' + path), path);
   }

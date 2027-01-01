@@ -48,3 +48,4 @@ body:has(.statement-guide){background:#fcfbfd;color:#201b35;font-family:Inter,Ar
 .statement-guide :is(h1,h2,h3){font-family:Geist,Arial,sans-serif;font-weight:550;letter-spacing:-.04em;line-height:1.14}
 .statement-guide .guide-cta{background:#f3ecf8;border-radius:20px}
 .statement-guide input[type=range]{accent-color:#743692}
+.guide-note {margin:1.6rem 0;padding:1rem 0;border-top:1px solid var(--line);font-size:.92rem;line-height:1.6;color:var(--muted)}

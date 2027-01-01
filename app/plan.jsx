@@ -1,7 +1,7 @@
 import { mixedRates } from './saved-plan.mjs';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Input } from './arc/input/input';
-import { Button } from './arc/button/button';
+import { ResultsNote } from './ResultsNote';
 import { projectPayoff, statementDay, paymentForMonths } from '../public/payoff.mjs';
 import { example } from './sample.mjs';
 import { Calculator, Info } from 'lucide-react';
@@ -76,17 +76,7 @@ export function Chart({ a, b, base, pay, compare = base !== pay, scenario = fals
     </div>
   );
 }
-export function Plan({
-  data = example,
-  standalone = false,
-  onEstimate,
-  choose,
-  more,
-  initialExtra = 0,
-  draft,
-  onDraft,
-  saved = null,
-}) {
+export function Plan({ data, saved = null }) {
   const sample = data === example,
     m = data.metrics,
     balance = m.balance?.value,
@@ -100,7 +90,15 @@ export function Plan({
     date = statementDay(m.statementDate?.value);
   const stale = !sample && ((due && due < today) || (date && today - date > 45 * 86400000));
   const mixed = !sample && mixedRates(data);
-  if (stale || mixed || !(balance > 0) || !(minimum > 0) || rate == null)
+  if (
+    stale ||
+    mixed ||
+    (!sample && (!date || data.conflicts.length)) ||
+    minimum > balance ||
+    !(balance > 0) ||
+    !(minimum > 0) ||
+    rate == null
+  )
     return (
       <section className="empty">
         <Info />
@@ -116,80 +114,32 @@ export function Plan({
         </p>
       </section>
     );
-  return (
-    <CalculatorPanel
-      {...{
-        balance,
-        minimum,
-        rate,
-        basis,
-        sample,
-        standalone,
-        choose,
-        more,
-        initialExtra,
-        draft,
-        onDraft,
-        saved,
-        due,
-        onEstimate,
-      }}
-    />
-  );
+  return <CalculatorPanel {...{ balance, minimum, rate, basis, sample, saved, due }} />;
 }
-function CalculatorPanel({
-  balance,
-  minimum,
-  rate,
-  basis,
-  sample,
-  standalone,
-  choose,
-  more,
-  initialExtra,
-  draft,
-  onDraft,
-  saved,
-  due,
-  onEstimate,
-}) {
-  const one = paymentForMonths(balance, rate, 1, basis);
-  minimum = Math.min(minimum, one);
-  const start = sample ? 350 : saved == null ? '' : saved / 100;
-  const [base, setBase] = useState(draft?.base ?? String(start)),
-    [extra, setExtra] = useState(draft?.extra ?? initialExtra),
-    [goal, setGoal] = useState(draft?.goal ?? false),
-    [target, setTarget] = useState(draft?.target ?? 6);
-  const n = Number(base),
-    valid = /^\d+(\.\d{1,2})?$/.test(base) && n >= minimum && n <= one;
-  const [fullRange, setFullRange] = useState(draft?.fullRange ?? false);
-  useEffect(() => {
-    onDraft?.({ base, extra, goal, target, fullRange });
-  }, [base, extra, goal, target, fullRange, onDraft]);
-  const fullMax = Math.max(0, Math.floor((one - n) / 5) * 5) || 0;
-  const max = fullRange ? fullMax : Math.min(250, fullMax);
-  const a = valid && projectPayoff(balance, rate, n, basis);
-  const limit = a.months || 600,
-    term = Math.min(target, limit);
-  const diff = Math.min(extra, max),
-    pay =
-      goal && valid
-        ? Math.max(n, paymentForMonths(balance, rate, term, basis))
-        : Math.round((n + diff) * 100) / 100;
-  const b = valid && projectPayoff(balance, rate, pay, basis);
-  const ready = a.status === 'complete' && b.status === 'complete';
-  const time = ready ? a.months - b.months : 0;
-  const adjustedMonths = b.months,
-    adjustedInterest = b.interest;
-  useEffect(() => {
-    if (onEstimate)
-      onEstimate(
-        adjustedMonths ? { months: adjustedMonths, interest: adjustedInterest, payment: pay } : null,
-      );
-  }, [adjustedMonths, adjustedInterest, pay, onEstimate]);
-  const first = due || new Date();
+
+function CalculatorPanel({ balance, minimum, rate, basis, sample, saved, due }) {
+  const [first, setFirst] = useState(sample ? '350' : saved == null ? '' : String(saved / 100));
+  const [second, setSecond] = useState('');
+  const [goal, setGoal] = useState(false);
+  const [term, setTerm] = useState('');
+  const max = paymentForMonths(balance, rate, 1, basis);
+  const valid = (value) =>
+    /^\d+(\.\d{1,2})?$/.test(value) && Number(value) >= minimum && Number(value) <= max;
+  const inRange = 'Enter between ' + gbp(minimum) + ' and ' + gbp(max) + '.';
+  const forTerm =
+    /^[1-9]\d{0,2}$/.test(term) && Number(term) <= 600
+      ? paymentForMonths(balance, rate, Number(term), basis)
+      : null;
+  const other = goal ? forTerm : second;
+  const rows = [first, other].filter(valid).map((value) => ({
+    payment: Number(value),
+    ...projectPayoff(balance, rate, Number(value), basis),
+  }));
+  const complete = rows.filter((r) => r.status === 'complete');
+  const [a, b] = complete;
+  const start = due || new Date();
   const finish = (count) =>
-    new Date(first.getFullYear(), first.getMonth() + count - 1, 1).toLocaleDateString('en-GB', {
+    new Date(start.getFullYear(), start.getMonth() + count - 1, 1).toLocaleDateString('en-GB', {
       month: 'short',
       year: 'numeric',
     });
@@ -198,191 +148,111 @@ function CalculatorPanel({
       <div className="controls">
         <div className="eyebrow">
           <Calculator />
-          {sample ? 'Repayment example' : 'Compare repayments'}
+          {sample ? 'Fictional example' : 'Compare repayments'}
         </div>
-        {standalone ? (
-          <h2>{goal ? 'When could you clear it?' : 'How do payments compare?'}</h2>
-        ) : (
-          <h2>
-            Compare <em>payments.</em>
-          </h2>
-        )}
-        {!standalone && (
-          <p>
-            Start at £350 a month on a sample £2,400 balance. Move the slider to see how much time and
-            interest you could save.
-          </p>
-        )}
-        {standalone && (
-          <div className="field">
-            <Input
-              label="Starting monthly payment (£)"
-              value={base}
-              inputMode="decimal"
-              onChange={(e) => setBase(e.currentTarget.value)}
-              error={
-                base && !valid
-                  ? 'Enter an amount between ' + gbp(minimum) + ' and ' + gbp(one) + '.'
-                  : undefined
-              }
-            />
-          </div>
-        )}
-        {standalone && (
-          <div className="seg">
-            <button aria-pressed={!goal} onClick={() => setGoal(false)}>
-              Extra payment
-            </button>
-            <button aria-pressed={goal} onClick={() => setGoal(true)}>
-              Time to clear
-            </button>
-          </div>
-        )}
-        {valid && goal && (
-          <>
-            <div className="spread rangeLabel">
-              <label htmlFor="term">Clear within</label>
-              <output htmlFor="term">{months(term)}</output>
-            </div>
-            <input
-              id="term"
-              type="range"
-              min="1"
-              max={limit}
-              value={term}
-              disabled={limit === 1}
-              style={{ '--pc': (100 * (term - 1)) / Math.max(1, limit - 1) + '%' }}
-              onChange={(e) => setTarget(+e.target.value)}
-            />
-            <p className="hint">
-              Estimated monthly payment <b>{gbp(pay, true)}</b>
-            </p>
-          </>
-        )}
-        {!goal && valid && max > 0 && (
-          <>
-            <div className="spread rangeLabel">
-              <label htmlFor="extra">Extra each month</label>
-              <output htmlFor="extra">+{gbp(diff)}</output>
-            </div>
-            <input
-              id="extra"
-              type="range"
-              aria-valuetext={gbp(diff) + ' extra a month'}
-              min="0"
-              max={max}
-              step="5"
-              value={diff}
-              style={{ '--pc': (100 * diff) / max + '%' }}
-              onChange={(e) => setExtra(Number(e.target.value))}
-            />
-            <div className="spread axis">
-              <span>£0</span>
-              {standalone && fullMax > 250 && (
-                <button
-                  className="link"
-                  onClick={() => {
-                    setFullRange(!fullRange);
-                    if (fullRange) setExtra(Math.min(extra, 250));
-                  }}
-                >
-                  {fullRange ? 'Show up to £250' : 'Show full range'}
-                </button>
+        <h2>How do payments compare?</h2>
+        <p className="hint">
+          Statement minimum {gbp(minimum, true)}. Choose a monthly amount and, if you like, a second scenario.
+        </p>
+        <div className="field">
+          <Input
+            label="Monthly payment (£)"
+            value={first}
+            inputMode="decimal"
+            onChange={(e) => setFirst(e.target.value)}
+            error={first && !valid(first) ? inRange : undefined}
+          />
+        </div>
+        <div className="seg">
+          <button aria-pressed={!goal} onClick={() => setGoal(false)}>
+            Another amount
+          </button>
+          <button aria-pressed={goal} onClick={() => setGoal(true)}>
+            Time to clear
+          </button>
+        </div>
+        <div className="field">
+          {goal ? (
+            <>
+              <Input
+                label="Number of months"
+                inputMode="numeric"
+                value={term}
+                onChange={(e) => setTerm(e.target.value)}
+                error={term && !forTerm ? 'Enter a whole number from 1 to 600.' : undefined}
+              />
+              {forTerm && (
+                <p className="hint">
+                  {forTerm < minimum
+                    ? 'That duration would give a payment below the statement minimum.'
+                    : 'Estimated monthly amount for this duration · ' + gbp(forTerm, true)}
+                </p>
               )}
-              <span>{gbp(max)}</span>
-            </div>
-          </>
-        )}
-        {standalone && !sample && (
-          <p className="hint">
-            Statement minimum {gbp(minimum, true)}. The starting payment stays fixed each month.
-          </p>
-        )}
-        {!goal && valid && !max && (
-          <p>There’s less than £5 left to add before you’d clear this balance in one payment.</p>
-        )}
-        {!standalone && (
-          <div className="exampleActions">
-            <Button className="cta compact" onClick={choose}>
-              Use my statement
-            </Button>
-            <button className="link" onClick={() => more(diff)}>
-              Try the full example
-            </button>
-          </div>
-        )}
+            </>
+          ) : (
+            <>
+              <Input
+                label="Second monthly payment (£)"
+                inputMode="decimal"
+                value={second}
+                onChange={(e) => setSecond(e.target.value)}
+                error={second && !valid(second) ? inRange : undefined}
+              />
+              {valid(first) && (
+                <input
+                  type="range"
+                  min={minimum}
+                  max={max}
+                  step="0.01"
+                  aria-label="Adjust second monthly payment"
+                  value={valid(second) ? second : first}
+                  style={{
+                    '--pc':
+                      ((Number(valid(second) ? second : first) - minimum) / Math.max(0.01, max - minimum)) *
+                        100 +
+                      '%',
+                  }}
+                  onChange={(e) => setSecond(e.target.value)}
+                />
+              )}
+            </>
+          )}
+        </div>
       </div>
       <div className="result">
-        {ready ? (
-          <>
-            <div className="summary" aria-live="polite">
-              <div>
-                <span>{pay === n ? 'Estimated interest' : 'Interest difference'}</span>
-                <strong>{gbp(pay === n ? a.interest : a.interest - b.interest, true)}</strong>
-              </div>
-              <div>
-                <span>{pay === n ? 'Estimated time' : 'Time difference'}</span>
-                <strong>{months(pay === n ? a.months : time)}</strong>
-              </div>
-            </div>
-            <Chart {...{ a, b, base: n, pay }} />
-            <div className="comparison">
-              {[
-                [n, a],
-                [pay, b],
-              ]
-                .slice(0, pay === n ? 1 : 2)
-                .map(([payment, item], i) => (
-                  <div key={i}>
-                    <b>{gbp(payment)}/mo</b>
-                    <span>{months(item.months)}</span>
-                    <span>{gbp(item.interest, true)} interest</span>
-                  </div>
-                ))}
-            </div>
-          </>
-        ) : (
-          <p role="status">
-            {!valid
-              ? 'Enter a monthly payment to see the estimate. You choose the figures.'
-              : b.status === 'complete'
-                ? 'The higher payment could clear this balance in ' +
-                  months(b.months) +
-                  '. The starting payment would not clear it within 50 years.'
-                : a.status === 'no-progress'
-                  ? 'This starting payment would not cover the estimated interest.'
-                  : 'This estimate exceeds 50 years.'}
-          </p>
-        )}
-        {standalone && valid && (
-          <div className="payoffDates">
-            {[
-              [a, 'Starting payment'],
-              [b, 'Adjusted payment'],
-            ]
-              .slice(0, pay === n ? 1 : 2)
-              .map(([plan, label]) => (
-                <div key={label}>
-                  <b>{label}</b>
-                  {plan.months ? (
-                    <>
-                      <span>Clear by {finish(plan.months)}</span>
-                      <span>{gbp(plan.total, true)} total</span>
-                    </>
-                  ) : (
-                    <span>Beyond the estimate</span>
-                  )}
-                </div>
-              ))}
-          </div>
-        )}
+        <div aria-live="polite">
+          {!rows.length && <p>Choose an amount or duration to see an estimate.</p>}
+          {b && (
+            <p>
+              Estimated difference · {gbp(Math.abs(a.interest - b.interest), true)} in interest ·{' '}
+              {months(Math.abs(a.months - b.months))}
+            </p>
+          )}
+          {rows.map((row, i) => (
+            <p key={i}>
+              <b>{gbp(row.payment)} a month</b> ·{' '}
+              {row.status === 'complete'
+                ? months(row.months) +
+                  ' · ' +
+                  gbp(row.interest, true) +
+                  ' interest · ' +
+                  gbp(row.total, true) +
+                  ' total · estimated finish ' +
+                  finish(row.months)
+                : row.status === 'no-progress'
+                  ? 'This amount would not reduce the balance.'
+                  : 'Beyond the 50-year estimate.'}
+            </p>
+          ))}
+        </div>
+        {a && <Chart a={a} b={b || a} base={a.payment} pay={(b || a).payment} />}
       </div>
       <small className="assumptions">
-        {standalone && <>Starting in {finish(1)}. </>}Estimates assume a single {rate}%{' '}
-        {basis === 'effective' ? 'effective' : 'simple'} annual rate on the whole balance, fixed monthly
-        payments and no new spending or fees. {sample ? 'The example uses the purchase rate only. ' : ''}
-        Actual interest and minimum payments may vary.
+        Starting in {finish(1)}. Estimates assume one fixed {rate}%{' '}
+        {basis === 'effective' ? 'effective' : 'simple'} annual rate, monthly interest, fixed payments and no
+        new spending or fees. Actual interest and minimums may vary.
       </small>
+      <ResultsNote />
     </div>
   );
 }

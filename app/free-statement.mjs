@@ -50,6 +50,7 @@ export function freeStatement(report, today = todayUK()) {
       paid,
       rate: summary?.purchaseRate == null ? null : summary.purchaseRate / 10000,
     },
-    start: estimate(paid) ? String(paid) : '',
+    start: '',
+    lastPayment: estimate(paid) ? String(paid) : null,
   };
 }

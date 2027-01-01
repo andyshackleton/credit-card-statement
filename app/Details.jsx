@@ -1,3 +1,4 @@
+import { ResultsNote } from './ResultsNote';
 import { useState } from 'react';
 import { Input } from './arc/input/input';
 import { gbp } from './plan';
@@ -50,9 +51,15 @@ export function StatementNumbers({ data }) {
 }
 
 export function Purchase({ data }) {
-  const [amount, setAmount] = useState('1000');
+  const [amount, setAmount] = useState('');
   const purchases = data.rates.filter((r) => r.label === 'Purchases');
-  if (purchases.length !== 1) return null;
+  if (
+    purchases.length !== 1 ||
+    data.conflicts.includes('rates') ||
+    data.comparison?.promotional ||
+    data.metrics.promoEnd
+  )
+    return null;
   const rate = purchases[0];
   const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number(amount) <= 1000000;
   const result = valid && purchaseSchedule(Number(amount), rate);
@@ -63,18 +70,22 @@ export function Purchase({ data }) {
         Using your {rate.value}% annual purchase rate from page {rate.page}, with no further spending or fees
         and monthly interest at a fixed rate. Your last payment may be smaller.
       </p>
+      <p className="hint">
+        This example models a separate purchase over 12 months. It excludes existing balances and
+        interest-free days.
+      </p>
       <div className="purchaseForm">
         <Input
           label="Purchase amount (£)"
           value={amount}
           inputMode="decimal"
           onChange={(e) => setAmount(e.target.value)}
-          error={!valid ? 'Enter £0.01 to £1,000,000 with up to two decimal places.' : undefined}
+          error={amount && !valid ? 'Enter £0.01 to £1,000,000 with up to two decimal places.' : undefined}
         />
         {result && (
           <div aria-live="polite">
             <span>
-              Regular payment <b>{gbp(result.payment, true)}</b>
+              Estimated monthly payment <b>{gbp(result.payment, true)}</b>
             </span>
             <span>
               Interest <b>{gbp(result.interest, true)}</b>
@@ -110,6 +121,7 @@ export function Purchase({ data }) {
           </table>
         </div>
       )}
+      <ResultsNote />
     </details>
   );
 }

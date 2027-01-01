@@ -71,13 +71,12 @@ export async function POST(req) {
       return res;
     }
     if (body.action === 'verify') {
-      const raw = await service.verify(
+      const { raw, profile } = await service.signIn(
         body.email,
         body.code,
         req.cookies.get(challenge)?.value,
         body.upload === true,
       );
-      const profile = await service.run(raw, { action: 'status' });
       const res = json(profile);
       res.cookies.set(cookie, raw, options);
       res.cookies.set(challenge, '', { ...options, maxAge: 0 });

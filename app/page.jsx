@@ -1,4 +1,5 @@
 'use client';
+import { ResultsNote } from './ResultsNote';
 import { PrivacyDetails } from './PrivacyDetails';
 import { MobileNav } from './MobileNav';
 import './arc/foundation.css';
@@ -78,8 +79,12 @@ const faq = [
   },
   {
     title: 'Will you tell me what to pay?',
-    content:
-      'No. My Plan shows estimates based on the amounts or dates you enter. We don’t recommend payments, financial products or debt solutions. You can find free debt advice through the GOV.UK link here.',
+    content: (
+      <>
+        No. You choose the amount for each card and any target date. We don’t recommend financial products or
+        debt solutions. <ResultsNote />
+      </>
+    ),
   },
   {
     title: 'What if a figure is missing?',
@@ -755,7 +760,6 @@ export default function App() {
                 intent.current = detailsOpen.card;
                 parse(files);
               }}
-              choose={() => addToCard(detailsOpen.card)}
               forget={() => dashboard()}
             />
           )}
@@ -983,6 +987,9 @@ export default function App() {
                   <span>© Statement Check</span>
                   <button onClick={help}>Common questions</button>
                   <button onClick={() => setModal('privacy')}>Privacy</button>
+                  <a href="/terms.html" target="_blank" rel="noreferrer">
+                    Terms of use
+                  </a>
                   <a href="mailto:hello@creditcardstatement.co.uk">Contact</a>
                   <button onClick={() => go('home')}>Back to top ↑</button>
                 </div>
@@ -1118,7 +1125,7 @@ export default function App() {
                   [
                     ChartSpline,
                     'My Plan',
-                    'Compare payment amounts and dates. With Plus, you can save a scenario and compare cards.',
+                    'Choose your own amounts and compare estimated dates and interest. Plus can save your scenario across cards.',
                   ],
                 ].map(([Icon, label, copy]) => (
                   <section key={label}>

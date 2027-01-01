@@ -1,3 +1,4 @@
+import { Trial } from './Trial';
 import { DataLink, DataControls } from './DataControls';
 import { useState, useRef } from 'react';
 import {
@@ -697,6 +698,9 @@ export function Member({
                 save={save}
                 busy={busy}
               />
+              {!demo && profile.privateTrial && view === 'plan' && (
+                <Trial key={profile.version} profile={profile} />
+              )}
               {!demo && planCard && (
                 <MonthDetails card={planCard} row={planCard.rows.at(-1)} {...{ upload, details, choose }} />
               )}

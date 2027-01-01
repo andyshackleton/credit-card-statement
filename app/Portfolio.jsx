@@ -1,3 +1,4 @@
+import { ResultsNote } from './ResultsNote';
 import { freeStatement } from './free-statement.mjs';
 import { DataLink, DataControls } from './DataControls';
 import { Trend, Popup, Brand } from './AccountUI';
@@ -400,6 +401,7 @@ function Scenario({ plan, changePlan, aliases, complete }) {
         )}
         <p role="status">{notice}</p>
       </section>
+      <ResultsNote />
       <p className="explainPlan">
         Starting with {label(complete)} balances, payments begin the following month. Each amount stays fixed
         until that card clears, then stops. The estimate assumes fixed annual rates, monthly interest and no
@@ -924,7 +926,7 @@ export function FreeDashboard({
     ['My Progress', ChartSpline, progress, 'progress'],
     ['My Plan', CalendarDays, compare, 'plan'],
   ];
-  const base = real ? checked.estimate(row.paid) : simulate([row], [row.paid], m);
+  const base = real ? null : simulate([row], [row.paid], m);
   const valid =
     /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= row.minimum && Number(amount) <= row.closing;
   const estimate = valid && (real ? checked.estimate(amount) : simulate([row], [Number(amount)], m));
@@ -1263,19 +1265,15 @@ export function FreeDashboard({
                     <span>{money(row.minimum)}</span>
                     <span>{money(row.closing)}</span>
                   </div>
-                  {base && (
+                  {(base || checked?.lastPayment) && (
                     <button className="link" onClick={() => payment(String(row.paid))}>
                       <RotateCcw size={16} />
-                      Reset to {money(row.paid)}
+                      {real ? 'Use last payment' : 'Reset to'} {money(row.paid)}
                     </button>
                   )}
                   <p className="finePrint">
                     This assumes fixed monthly payments and no new spending or fees.{' '}
-                    {real
-                      ? base
-                        ? 'The starting amount is your last payment. Change it to explore other amounts.'
-                        : 'Choose a monthly payment to see an estimate.'
-                      : 'This example isn’t saved.'}
+                    {real ? 'Choose a monthly payment to see an estimate.' : 'This example isn’t saved.'}
                   </p>
                 </section>
                 <section className="pane forecastPanel">
@@ -1291,7 +1289,9 @@ export function FreeDashboard({
                       </>
                     ) : (
                       <p>
-                        {valid ? (
+                        {!amount ? (
+                          'Choose a monthly payment to see estimated interest and a finish date.'
+                        ) : valid ? (
                           'That amount doesn’t clear the balance within the estimate period.'
                         ) : (
                           <>
@@ -1310,6 +1310,7 @@ export function FreeDashboard({
                     />
                   )}
                 </section>
+                <ResultsNote />
               </div>
             )}
             {real && (

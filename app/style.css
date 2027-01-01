@@ -2252,3 +2252,13 @@ body:has(dialog[open]) {
     flex-wrap: wrap;
   }
 }
+
+.resultsNote {
+  grid-column: 1 / -1;
+  margin-block: 1rem;
+  color: #60576c;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.resultsNote a { color: #6c348c; text-decoration: underline; text-underline-offset: .17em; }
+.scenarioRow .useLast { grid-column: 1 / -1; justify-self: end; font-size: .9rem; }
