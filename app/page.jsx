@@ -2,11 +2,14 @@
 import { PrivacyDetails } from './PrivacyDetails';
 import { MobileNav } from './MobileNav';
 import './arc/foundation.css';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useId } from 'react';
 import { Button } from './arc/button/button';
 import { Accordion } from './arc/accordion/accordion';
 import {
   FileText,
+  ArrowRight,
+  Files,
+  FolderOpen,
   LockKeyhole,
   X,
   FileSearch,
@@ -54,6 +57,11 @@ const faq = [
       'Free checks one PDF at a time. In Plus, select PDFs from several cards and months at once, then check the suggested groups. Each PDF can be up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
   },
   {
+    title: 'Can I add statements from several cards at once?',
+    content:
+      'Yes. Sign in to Plus, tap Add statements and select your PDFs together. They can cover different cards and months. We’ll suggest groups and flag anything uncertain. Review the groups, move or leave out any PDFs and save in one go.',
+  },
+  {
     title: 'Does my statement leave my device?',
     content:
       'Your PDF is read in this browser. Free keeps your last report in this tab for this visit and sends a fingerprint to recognise repeats. We keep a keyed marker and the monthly count, without statement figures. Plus sends statement dates, balances, payments, minimums, due dates, alert settings, spending, interest, fees, credit limit, purchase rate, whether a single rate applies, nicknames and any saved payment scenario and target month to our server for encrypted storage. The server can decrypt them when you sign in. Downloaded CSV and JSON reports are unencrypted.',
@@ -80,7 +88,6 @@ const faq = [
   },
 ];
 import { Guides, GuideGroups } from './Guides';
-import { FolderOpen } from 'lucide-react';
 function Logo({ onClick }) {
   return (
     <button className="logo" onClick={onClick} aria-label="Statement Check home">
@@ -88,6 +95,29 @@ function Logo({ onClick }) {
     </button>
   );
 }
+function HomeAction({ icon: Icon, label, hint, primary, plusEntry, onClick }) {
+  const hintId = useId();
+  return (
+    <Button
+      size="lg"
+      aria-label={label}
+      aria-describedby={hintId}
+      variant={primary ? 'primary' : 'secondary'}
+      className={'homeAction ' + (primary ? 'cta' : 'alt') + (plusEntry ? ' plusEntry' : '')}
+      onClick={onClick}
+    >
+      <span className="homeActionText">
+        <Icon size={22} aria-hidden="true" />
+        <span>
+          <strong>{label}</strong>
+          <small id={hintId}>{hint}</small>
+        </span>
+        <ArrowRight size={19} aria-hidden="true" />
+      </span>
+    </Button>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState('home'),
     [data, setData] = useState(null),
@@ -297,6 +327,18 @@ export default function App() {
     }
     dashboard('progress');
   }
+  const plusLabel = profile?.plus ? 'Add statements' : profile?.canEnable ? 'Try Plus' : 'Sign in to Plus';
+  const showPlus = !profile || profile.plus || profile.canEnable;
+  function openPlus() {
+    if (busy) return;
+    if (profile?.plus) return choose('overview');
+    if (profile?.canEnable) return invite();
+    if (profile) return openAccount();
+    pending.current = null;
+    intent.current = null;
+    setError('');
+    setModal('plusSignIn');
+  }
   function addToCard(id) {
     intent.current = id;
     choose('overview');
@@ -315,7 +357,10 @@ export default function App() {
     authEpoch.current++;
     setProfile(user);
     if (pending.current) continueWithFile(user);
-    else go('member');
+    else {
+      go('member');
+      if (modal === 'plusSignIn' && !user.plus && user.canEnable) invite();
+    }
   }
   async function commit(user, action, values = {}) {
     const epoch = authEpoch.current;
@@ -613,7 +658,7 @@ export default function App() {
   const primary = (
     <Button className="cta" size="lg" onClick={choose}>
       <FolderOpen size={19} />
-      Choose my PDF
+      {profile?.plus ? 'Add statements' : 'Choose my PDF'}
     </Button>
   );
   const sampleBtn = (
@@ -767,30 +812,53 @@ export default function App() {
                       credit card <em>spending.</em>
                     </h1>
                     <p>
-                      See why your balance changed and what you paid in interest. Explore different payments
-                      for free, or track your progress month by month with Plus.
+                      See why your balance changed, what you paid in interest and how different payments
+                      compare.
                     </p>
-                    <div className="actions">
-                      {primary}
-                      {sampleBtn}
+                    <div className="homeActions">
+                      {!profile?.plus && (
+                        <HomeAction
+                          icon={FileText}
+                          primary
+                          label="Check one statement for free"
+                          hint={
+                            profile
+                              ? profile.left + ' of 3 checks left · Verify by email'
+                              : '3 checks a month · Verify by email'
+                          }
+                          onClick={() => choose('overview')}
+                        />
+                      )}
+                      {showPlus && (
+                        <HomeAction
+                          icon={Files}
+                          plusEntry
+                          primary={profile?.plus}
+                          label={plusLabel}
+                          hint="Upload multiple statements at once"
+                          onClick={openPlus}
+                        />
+                      )}
+                      {profile?.plus && (
+                        <HomeAction
+                          icon={ChartSpline}
+                          label="Open my dashboard"
+                          hint="View My Progress and My Plan"
+                          onClick={openAccount}
+                        />
+                      )}
                     </div>
-                    <p className="verifyHint">
-                      {profile
-                        ? profile.plus
-                          ? 'Plus automatically saves monthly figures.'
-                          : profile.left +
-                            ' of 3 Free checks left this month. We’ll email a code for each upload.'
-                        : 'Choose a PDF and confirm your email. Three free checks a month.'}
-                    </p>
-                    <div className="trust">
-                      <button className="privacy" onClick={() => setModal('privacy')}>
-                        <LockKeyhole size={16} />
-                        Your PDF stays on your device
+                    <div className="homeHelp">
+                      <button onClick={() => walkthrough('plus')}>
+                        <ChartSpline size={16} />
+                        See an example
                       </button>
-                      <button className="find" onClick={how}>
-                        Find my PDF
-                      </button>
+                      <button onClick={how}>Find my PDF</button>
                     </div>
+                    <button className="privacy homePrivacy" onClick={privacy}>
+                      <LockKeyhole size={15} />
+                      Your PDFs stay on your device
+                    </button>
                   </div>
                   <Illustration open={() => walkthrough('plus')} />
                 </section>
@@ -806,7 +874,8 @@ export default function App() {
                       switchTier={switchTier}
                       preview={() => walkthrough(plus ? 'plus' : 'start')}
                       cards={() => sample('cards')}
-                      choose={() => choose(plus ? 'plus' : 'overview')}
+                      choose={plus && showPlus ? openPlus : () => choose('overview')}
+                      plusLabel={showPlus ? plusLabel : null}
                     />
                   </div>
                 </section>
@@ -851,9 +920,10 @@ export default function App() {
                     'Statement',
                     [
                       ['Home', Home, () => go('home')],
+                      ...(showPlus ? [[plusLabel, Files, openPlus]] : []),
                       ['Plus dashboard demo', ChartSpline, () => walkthrough('plus')],
                       ['Try Free demo', FileText, () => walkthrough('start')],
-                      ['Choose statement PDF', FolderOpen, choose],
+                      ...(!profile?.plus ? [['Choose statement PDF', FolderOpen, choose]] : []),
                       ['Compare Free and Plus', WalletCards, () => go('home', 'repayments')],
                       ['December sample report', FileText, () => sample()],
                     ],
@@ -952,8 +1022,9 @@ export default function App() {
           >
             <X size={20} />
           </Button>
-          {modal === 'verify' ? (
+          {modal === 'verify' || modal === 'plusSignIn' ? (
             <Verify
+              plusEntry={modal === 'plusSignIn'}
               hasFile={!!pending.current}
               initialEmail={profile && !profile.plus && pending.current ? visitEmail.current : ''}
               done={verified}
@@ -999,6 +1070,11 @@ export default function App() {
                   <p>{faq[2].content}</p>
                   {primary}
                   <div className="actions">
+                    {home && !profile?.plus && showPlus && (
+                      <button className="link" onClick={openPlus}>
+                        {plusLabel}
+                      </button>
+                    )}
                     <button className="link" onClick={how}>
                       Find my PDF
                     </button>
@@ -1020,12 +1096,12 @@ export default function App() {
                   [
                     FileCheck2,
                     'My Progress',
-                    'Choose a text-based PDF. Enter the 8-digit code we email you for each Free upload. Your PDF stays on this device.',
+                    'Free checks one PDF at a time with an email code. Sign in to Plus to add several PDFs at once. We’ll group them by card for you to review.',
                   ],
                   [
                     ChartSpline,
                     'My Plan',
-                    'Compare payment amounts and dates you choose. Free covers one statement. In the Plus preview you can add months, save a scenario and compare cards.',
+                    'Compare payment amounts and dates. With Plus, you can save a scenario and compare cards.',
                   ],
                 ].map(([Icon, label, copy]) => (
                   <section key={label}>
@@ -1039,7 +1115,15 @@ export default function App() {
               </div>
               <div className="howActions">
                 {primary}
-                {home && sampleBtn}
+                {home &&
+                  (!profile?.plus && showPlus ? (
+                    <Button size="lg" className="alt" variant="secondary" onClick={openPlus}>
+                      <Files size={18} />
+                      {plusLabel}
+                    </Button>
+                  ) : (
+                    sampleBtn
+                  ))}
               </div>
             </>
           ) : modal === 'deleted' ? (

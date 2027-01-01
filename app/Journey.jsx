@@ -249,7 +249,19 @@ function MyPlan({ draft, edit, apply, plan, plus }) {
   );
 }
 
-export function Journey({ view, jump, model, update, report, choose, plus, switchTier, cards, preview }) {
+export function Journey({
+  view,
+  jump,
+  model,
+  update,
+  report,
+  choose,
+  plusLabel,
+  plus,
+  switchTier,
+  cards,
+  preview,
+}) {
   const { month, plan, draft } = model;
   const progress = view === 'progress';
   function change(values) {
@@ -281,7 +293,7 @@ export function Journey({ view, jump, model, update, report, choose, plus, switc
                 </span>
                 <span>
                   {p
-                    ? 'All your cards, monthly history and a saved plan.'
+                    ? 'Add several PDFs at once and track all your cards.'
                     : 'Three checks a month, one statement at a time.'}
                 </span>
                 <b>{p ? 'Proposed · £2.99/mo or £24.99/yr' : '£0 · Verified email'}</b>
@@ -367,13 +379,13 @@ export function Journey({ view, jump, model, update, report, choose, plus, switc
           {plus ? 'Compare two sample cards' : 'Full December report'}
         </button>
         <Button className="cta compact" onClick={preview}>
-          {plus ? 'Open Plus dashboard' : 'Try Free demo'}
+          {plus ? 'Try Plus demo' : 'Try Free demo'}
         </Button>
       </div>
       <div className="localLink">
-        Testing your own statement?{' '}
+        {plus && plusLabel ? 'Multiple cards or months?' : 'Ready to check a statement?'}{' '}
         <button className="link" onClick={choose}>
-          Open the local PDF checker
+          {plus && plusLabel ? plusLabel : 'Choose my PDF'}
         </button>
       </div>
     </>

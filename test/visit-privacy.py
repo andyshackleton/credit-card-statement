@@ -43,7 +43,18 @@ def exercise(browser, plus, event):
     context.route("**/*", intercept)
     page.on("pageerror", lambda error: unexpected.append("page error"))
     page.goto(ORIGIN)
-    page.locator(".mobileHow").click()
+    hero = page.locator(".hero")
+    if event == "offline":
+        with page.expect_file_chooser() as picker:
+            hero.get_by_role("button", name="Check one statement for free").click()
+        assert not picker.value.is_multiple()
+        entry = hero.get_by_role("button", name="Sign in to Plus", exact=True)
+        assert "Upload multiple statements at once" in entry.inner_text()
+        assert entry.bounding_box()["y"] + entry.bounding_box()["height"] < page.locator(".mobileDock").bounding_box()["y"]
+        entry.click()
+        assert page.locator(".verifyForm h2").inner_text() == "Sign in to Plus"
+    else:
+        page.locator(".mobileHow").click()
     page.locator("input[type=email]").fill("fictional@example.org")
     page.locator("dialog[open] button[type=submit]").click()
     pin = page.locator('input[autocomplete="one-time-code"][inputmode=numeric]')
@@ -52,6 +63,18 @@ def exercise(browser, plus, event):
     pin.fill("0123 4567")
     dashboard = page.locator(".memberSpace" if plus else ".freeDashboard")
     dashboard.wait_for()
+    if event == "offline":
+        if plus:
+            page.get_by_role("button", name="Back to Statement Check").click()
+            with page.expect_file_chooser() as picker:
+                hero.get_by_role("button", name="Add statements", exact=True).click()
+            assert picker.value.is_multiple()
+            hero.get_by_role("button", name="Open my dashboard").click()
+            dashboard.wait_for()
+        else:
+            page.get_by_role("button", name="Enable Plus and save figures").wait_for()
+            page.locator("dialog[open] .close").click()
+        assert not {"enable", "check", "import"}.intersection(actions)
     assert actions.count("verify") == 1
     dashboard.get_by_role("button", name="Privacy", exact=True).click()
     page.locator(".privacyDetails summary").last.click()

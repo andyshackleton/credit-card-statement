@@ -32,7 +32,7 @@ export function nextCard(cards) {
   return null;
 }
 
-export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
+export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail = '' }) {
   const [email, setEmail] = useState(initialEmail),
     [sent, setSent] = useState(false),
     [pin, setPin] = useState(''),
@@ -106,9 +106,17 @@ export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
     <form className="verifyForm" method="post" onSubmit={submit}>
       <div className="eyebrow">
         <Mail size={18} />
-        Free &amp; Plus
+        {plusEntry ? 'Statement Check Plus' : 'Free & Plus'}
       </div>
-      <h2 id="title">{sent ? 'Enter your code' : hasFile ? 'Check your statement' : 'Sign in with email'}</h2>
+      <h2 id="title">
+        {sent
+          ? 'Enter your code'
+          : plusEntry
+            ? 'Sign in to Plus'
+            : hasFile
+              ? 'Check your statement'
+              : 'Sign in with email'}
+      </h2>
       {hasFile && !sent && (
         <div className="readyFile">
           <LockKeyhole size={16} />
@@ -143,7 +151,14 @@ export function Verify({ hasFile, done, busy, setBusy, initialEmail = '' }) {
         </>
       ) : (
         <>
-          <p>We’ll email you an 8-digit code to {hasFile ? 'open your statement' : 'sign in'}.</p>
+          {plusEntry ? (
+            <p>
+              We’ll email you an 8-digit code. Once signed in, tap <strong>Add statements</strong> to select
+              PDFs from multiple cards and months.
+            </p>
+          ) : (
+            <p>We’ll email you an 8-digit code to {hasFile ? 'open your statement' : 'sign in'}.</p>
+          )}
           <Input
             key="email"
             type="email"
@@ -209,8 +224,8 @@ export function Consent({ enable, busy, error, withReport }) {
       </div>
       <h2 id="title">Remember my progress</h2>
       <p>
-        See your cards together and pick up where you left off next month. No subscription or payment will
-        start.
+        Add multiple statements at once and track all your cards month by month. No subscription or payment
+        will start.
       </p>
       <p>
         When you enable Plus, we automatically save {withReport ? 'this report’s monthly figures and ' : ''}
