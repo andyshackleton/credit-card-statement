@@ -1,6 +1,7 @@
 import { DataLink, DataControls } from './DataControls';
 import { useState, useRef } from 'react';
 import {
+  X,
   ChartSpline,
   CalendarDays,
   ChevronDown,
@@ -290,7 +291,8 @@ function Progress({ cards, id, focus, demo, open, close, popup, ledger, showPlan
           {card && (
             <button className="link browseLedger" onClick={() => choose(card.id)}>
               <Plus size={17} />
-              Add a month to {name}
+              {demo ? 'Add a month to ' : 'Add statements to '}
+              {name}
             </button>
           )}
         </section>
@@ -511,7 +513,8 @@ function PdfLink({ details }) {
 // another card's page references. My Plan always passes the latest month.
 function MonthDetails({ card, row, upload, details, choose }) {
   const [expanded, setExpanded] = useState(false);
-  if (card.id === upload?.id && row.month === upload.month) return <PdfLink details={details} />;
+  if (card.id === upload?.id && (row.month === upload.month || upload.reports?.has(row.month)))
+    return <PdfLink details={() => details(row.month)} />;
   return (
     <>
       <PdfLink details={() => setExpanded(true)} />
@@ -540,6 +543,8 @@ function MonthDetails({ card, row, upload, details, choose }) {
 
 export function Member({
   initialCard,
+  recent,
+  dismiss,
   report,
   details,
   profile,
@@ -557,7 +562,10 @@ export function Member({
 }) {
   const { cards, displayName } = profile;
   const [id, focus] = useState(initialCard || 0);
-  const upload = report && initialCard ? { id: initialCard, month: summarise(report)?.month } : null;
+  const upload =
+    (report || recent) && initialCard
+      ? { id: initialCard, month: report ? summarise(report)?.month : null, reports: recent?.reports }
+      : null;
   const planCard = cards.length === 1 ? cards[0] : cards.find((c) => c.id === id);
   const selectedCard = cards.length > 1 ? planCard : null;
   const [view, setView] = useState(initialView || 'progress'),
@@ -627,13 +635,22 @@ export function Member({
           </div>
           <Button className="cta compact" disabled={!!busy} onClick={add}>
             <Plus size={18} />
-            Add statement
+            {demo ? 'Add statement' : 'Add statements'}
           </Button>
         </div>
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
+        )}
+        {recent?.message && (
+          <div className="importReceipt" role="status">
+            <Check size={18} />
+            {recent.message}
+            <button aria-label="Dismiss import confirmation" onClick={dismiss}>
+              <X size={17} />
+            </button>
+          </div>
         )}
         {report && (!upload || report.conflicts.length > 0) && (
           <section className="pane partialStatement" role="alert">
@@ -648,13 +665,13 @@ export function Member({
         {!total ? (
           <section className="pane savedEmpty">
             <WalletCards size={38} />
-            <h2>Start with your first statement</h2>
+            <h2>Add your first card</h2>
             <p>
-              See what changed this month and try a payment in My Plan. Your PDF stays on this device. We save
-              encrypted figures so you can come back without it.
+              Select one or more monthly PDFs for the same card. Your PDFs stay on this device. We save the
+              figures encrypted so you can come back to them.
             </p>
             <Button className="cta compact" onClick={add}>
-              {demo ? 'Reset example' : 'Choose a PDF'}
+              {demo ? 'Reset example' : 'Choose PDFs'}
             </Button>
           </section>
         ) : (
@@ -708,7 +725,7 @@ export function Member({
             'Your cards',
             [
               ...(total ? [['All statements', FileText, ledger]] : []),
-              ['Add statement', Plus, add],
+              [demo ? 'Add statement' : 'Add statements', Plus, add],
               ['My account', UserRound, account],
             ],
           ],

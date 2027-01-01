@@ -105,7 +105,7 @@ export function accounts({ rpc, keys, send, allowPlus = false, prepareMail }) {
       if (erased.deleted !== true) throw Error('Deletion not confirmed');
       return { deleted: true };
     }
-    const write = ['add', 'edit', 'remove', 'reminder', 'plan', 'names'].includes(action);
+    const write = ['add', 'import', 'edit', 'remove', 'reminder', 'plan', 'names'].includes(action);
     requireValue(write || ['status', 'enable', 'check', 'resume', 'export'].includes(action));
     if (action === 'enable')
       requireValue(allowPlus && body.consent === true, 'Plus preview access is unavailable.', 403);

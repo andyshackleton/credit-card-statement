@@ -103,7 +103,7 @@ export function BalanceChart({ rows, initialMonth, cardDetails = false, combined
     </>
   );
 }
-export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
+export function HistoryPanel({ data, replace, addFiles, rows, update, saved, syncing }) {
   const [busy, setBusy] = useState(''),
     [error, setError] = useState(''),
     [note, setNote] = useState(''),
@@ -203,17 +203,19 @@ export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
             <ChartSpline size={20} />
             My Progress · {rows.length} {rows.length === 1 ? 'statement' : 'statements'}
           </strong>
-          <p>Add PDFs from this card only. Each month is saved automatically.</p>
+          <p>Select one or more PDFs for this card.</p>
         </div>
         <input
           ref={input}
+          multiple
           type="file"
           accept=".pdf,application/pdf"
           hidden
           onChange={(e) => {
-            const f = e.target.files[0];
+            const files = Array.from(e.target.files);
             e.target.value = '';
-            add(f);
+            if (files.length > 1) addFiles(files);
+            else add(files[0]);
           }}
         />
         <Button
@@ -223,7 +225,7 @@ export function HistoryPanel({ data, replace, rows, update, saved, syncing }) {
           onClick={() => input.current.click()}
         >
           <FilePlus2 size={17} />
-          Add a month
+          Add statements
         </Button>
       </div>
       {rows.length > 1 && (

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { example } from './sample.mjs';
 import { readPDF } from './reader';
+import { ImportMonths } from './ImportMonths';
 import { Illustration } from './illustration';
 import { Journey, initialModel } from './Journey';
 import Report, { StatementDetails } from './Report';
@@ -50,7 +51,7 @@ const faq = [
   {
     title: 'Which PDFs can I use?',
     content:
-      'Choose one complete UK credit card statement up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
+      'Free checks one PDF at a time. In Plus, select several months for the same card at once. Each PDF can be up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
   },
   {
     title: 'Does my statement leave my device?',
@@ -107,10 +108,12 @@ export default function App() {
   // Keep it separate from the open report so an upgrade cannot save a closed one.
   const [freeReport, setFreeReport] = useState(null);
   const [planDraft, setPlanDraft] = useState(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(null);
+  const [batch, setBatch] = useState(null);
+  const [recent, setRecent] = useState(null);
   const [dashboardKey, refreshDashboard] = useState(0);
-  function toggleDetails(open) {
-    setDetailsOpen(open);
+  function toggleDetails(open, report = data) {
+    setDetailsOpen(open ? report : null);
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
       document.getElementById(open ? 'statementDetails' : 'main')?.focus({ preventScroll: true });
@@ -150,6 +153,7 @@ export default function App() {
     }
   }
   function closeModal() {
+    setBatch(null);
     pending.current = null;
     intent.current = null;
     setModal('');
@@ -247,6 +251,7 @@ export default function App() {
     closeModal();
     setDetailsOpen(false);
     setPage(next);
+    setRecent(null);
     if (next === 'home' || next === 'account' || next === 'member') setData(null);
     requestAnimationFrame(() => {
       const dest = id && document.getElementById(id);
@@ -302,6 +307,7 @@ export default function App() {
     clearFreeReport();
     setDetailsOpen(false);
     setCard(null);
+    setRecent(null);
     setData(null);
     setPage('member');
     refreshDashboard((n) => n + 1);
@@ -370,6 +376,7 @@ export default function App() {
     try {
       await commit(profile, 'remove', { card: id });
       if (activeCard === id) {
+        setRecent(null);
         setCard(null);
         setData(null);
         setDetailsOpen(false);
@@ -408,9 +415,23 @@ export default function App() {
       setBusy('');
     }
   }
-  async function parse(f) {
-    if (!f || busy) return;
-    if (f.size > 15 * 1024 * 1024 || !(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) {
+  async function parse(files) {
+    if (!files.length || busy) return;
+    const multiple = files.length > 1;
+    if (multiple && (!profile?.plus || files.length > 600)) {
+      setError(
+        profile?.plus
+          ? 'Select up to 600 PDFs for one card.'
+          : 'Choose one PDF at a time, or sign in to Plus to add several months.',
+      );
+      setModal('reader');
+      return;
+    }
+    const f = multiple ? files : files[0];
+    if (
+      !multiple &&
+      (f.size > 15 * 1024 * 1024 || !(f.type === 'application/pdf' || /\.pdf$/i.test(f.name)))
+    ) {
       setError('Choose a PDF of 15 MB or less.');
       setModal('reader');
       return;
@@ -444,7 +465,50 @@ export default function App() {
       setBusy('');
     }
   }
+  async function saveBatch(values, reports, skipped) {
+    const epoch = authEpoch.current;
+    setBusy('Saving…');
+    try {
+      const updated = await commit(batch.user, 'import', values);
+      if (epoch !== authEpoch.current) return;
+      const card = updated.cards.find((c) => c.id === values.card);
+      const latest = card.rows.at(-1).month;
+      dashboard('progress', reports.get(latest) ?? null, card.id);
+      const count = values.rows.length;
+      setRecent({
+        reports,
+        message:
+          'Added ' +
+          count +
+          (count === 1 ? ' month' : ' months') +
+          ' to ' +
+          (card.name || 'Card ' + card.id) +
+          (skipped ? ' · ' + skipped + ' skipped' : ''),
+      });
+    } finally {
+      if (epoch === authEpoch.current) setBusy('');
+    }
+  }
   function continueWithFile(user) {
+    if (Array.isArray(pending.current)) {
+      const files = pending.current,
+        card = intent.current;
+      pending.current = null;
+      intent.current = null;
+      if (!user.plus) {
+        setError('Sign in to Plus to add several months. Free checks one PDF at a time.');
+        setModal('reader');
+        return;
+      }
+      setBatch({
+        files,
+        user,
+        card: user.cards.some((c) => c.id === card) ? card : null,
+        provider: card && activeCard === card ? data?.comparison?.name : null,
+      });
+      setModal('batch');
+      return;
+    }
     if (user.plus && user.cards.length && !intent.current) {
       setModal('pickCard');
       return;
@@ -558,16 +622,17 @@ export default function App() {
   );
   return (
     <>
-      <a className="skip" href={detailsOpen && data ? '#statementDetails' : '#main'}>
+      <a className="skip" href={detailsOpen ? '#statementDetails' : '#main'}>
         Skip to content
       </a>
       <input
         hidden
         ref={file}
+        multiple={!!profile?.plus}
         type="file"
         accept=".pdf,application/pdf"
         onChange={(e) => {
-          const selected = e.target.files[0];
+          const selected = Array.from(e.target.files);
           e.target.value = '';
           parse(selected);
         }}
@@ -578,13 +643,15 @@ export default function App() {
         <Portfolio key={entry} entry={entry} exit={() => walkthrough('home')} guides={guides} />
       ) : page === 'member' && profile ? (
         <>
-          <div className="accountPreview" hidden={detailsOpen && !!data} key={dashboardKey}>
+          <div className="accountPreview" hidden={!!detailsOpen} key={dashboardKey}>
             {profile.plus ? (
               <Member
                 initialView={memberView}
                 initialCard={activeCard}
                 report={data}
-                details={() => toggleDetails(true)}
+                recent={recent}
+                dismiss={() => setRecent((r) => r && { ...r, message: '' })}
+                details={(month) => toggleDetails(true, recent?.reports.get(month) ?? data)}
                 manageData={manageData}
                 privacy={privacy}
                 {...{ profile, logout, remove, busy }}
@@ -616,14 +683,18 @@ export default function App() {
               />
             )}
           </div>
-          {detailsOpen && data && (
+          {detailsOpen && (
             <StatementDetails
-              data={data}
+              data={detailsOpen}
               profile={profile}
               cardId={activeCard}
               sync={(action, values) => commit(profile, action, values)}
               close={() => toggleDetails(false)}
               replace={(report) => dashboard('progress', report, activeCard)}
+              addFiles={(files) => {
+                intent.current = activeCard;
+                parse(files);
+              }}
               choose={() => addToCard(activeCard)}
               forget={() => dashboard()}
             />
@@ -680,7 +751,7 @@ export default function App() {
                     e.preventDefault();
                     setDrag(false);
                     destination.current = 'overview';
-                    parse(e.dataTransfer.files[0]);
+                    parse(Array.from(e.dataTransfer.files));
                   }}
                 >
                   <div className="copy">
@@ -849,13 +920,15 @@ export default function App() {
       <dialog
         ref={dialog}
         className={
-          modal === 'how'
-            ? 'howDialog'
-            : modal === 'guides'
-              ? 'guideDialog'
-              : modal === 'privacy'
-                ? 'privacyDialog'
-                : undefined
+          modal === 'batch'
+            ? 'importDialog'
+            : modal === 'how'
+              ? 'howDialog'
+              : modal === 'guides'
+                ? 'guideDialog'
+                : modal === 'privacy'
+                  ? 'privacyDialog'
+                  : undefined
         }
         aria-labelledby="title"
         onCancel={(e) => {
@@ -887,6 +960,8 @@ export default function App() {
             />
           ) : modal === 'consent' ? (
             <Consent withReport={!!data && data !== example} {...{ busy, enable, error }} />
+          ) : modal === 'batch' && batch && profile?.plus ? (
+            <ImportMonths batch={batch} busy={busy} save={saveBatch} close={closeModal} />
           ) : modal === 'pickCard' ? (
             <ChooseCard cards={profile.cards} select={(id) => readSelected(profile, id)} />
           ) : modal === 'accountError' ? (

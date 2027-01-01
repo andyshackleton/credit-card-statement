@@ -63,6 +63,7 @@ test(
     await assert.rejects(run('plan'), { status: 403 });
     await assert.rejects(run('names'), { status: 403 });
     await assert.rejects(run('add'), { status: 403 });
+    await assert.rejects(run('import', { card: 1, rows: [] }), { status: 403 });
     await assert.rejects(run('enable'), { status: 403 });
     await assert.rejects(accounts(opts).run(token, { action: 'enable', guard, consent: true }), {
       status: 403,

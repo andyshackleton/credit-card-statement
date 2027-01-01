@@ -21,6 +21,7 @@ Use Node.js 20.9 or newer. Run `npm ci`, then `npm run dev`. Open http://localho
 4. Review print output, CSV and JSON. On Free, set a payment, close the report and reopen it twice. Check that the payment stays set, uploads and allowance stay unchanged and no code is sent. Clear the report and check that resuming is unavailable. Repeat with refresh and sign-out. Plus history should survive refresh.
 5. Check the guides, purchase planner, rate change calculator and return links. Use synthetic or redacted PDFs when reporting problems.
 6. In Plus, open Payment alerts in My Progress. Test different lead times per card and Off. In-app alerts run from the selected UK date through the due date. They use the latest statement and cannot confirm payment. Import the optional one-off calendar file for a 9 am UK reminder. This file omits names, balances and contact details. Change or remove imported events in the calendar itself. The fictional preview never sends emails. Switch email on for only one card and test its separate due-date option.
+7. Sign in to Plus and choose Add statements. Select six monthly PDFs for one card in any order, including a month already saved. Check the review, untick an entry and confirm the remaining months save together. Repeat for another card. Test a duplicate, a broken PDF and mismatched opening balances. Verify that only monthly figures and the optional nickname are submitted, and Free still selects one PDF at a time.
 
 ## Statement accuracy checks
 

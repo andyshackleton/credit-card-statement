@@ -226,7 +226,7 @@ function SaveReport({ data, dialogRef: ref }) {
     </>
   );
 }
-export function StatementDetails({ data, profile, cardId, sync, close, replace, choose, forget }) {
+export function StatementDetails({ data, profile, cardId, sync, close, replace, addFiles, choose, forget }) {
   const saveDialog = useRef(null);
   const [single, setSingle] = useState(null);
   const stored = profile?.cards?.find((c) => c.id === cardId);
@@ -308,6 +308,7 @@ export function StatementDetails({ data, profile, cardId, sync, close, replace, 
             <HistoryPanel
               data={data}
               replace={replace}
+              addFiles={addFiles}
               rows={rows}
               update={persist}
               syncing={saving}

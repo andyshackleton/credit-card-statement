@@ -59,7 +59,16 @@ export function historyChange(cards, op) {
   }
   let rows,
     payment = current?.payment ?? null;
-  if (op.action === 'add') {
+  let name;
+  if (op.action === 'import') {
+    // Revalidate against the versioned vault. A batch never replaces a saved month.
+    rows = combine(current?.rows ?? [], cleanRows(op.rows));
+    if (!current && op.name) {
+      name = nickname(op.name);
+      if (cards.some((c) => c.name?.toLowerCase() === name.toLowerCase()))
+        throw Error('Choose a different nickname for each card.');
+    }
+  } else if (op.action === 'add') {
     rows = combine(current?.rows ?? [], cleanRows([op.row]), true);
   } else if (op.action === 'edit' && current) {
     rows = cleanRows(op.rows);
@@ -69,7 +78,10 @@ export function historyChange(cards, op) {
   } else throw Error('Choose an existing card.');
   if (rows.length > 600) throw Error('This card has reached the preview limit.');
   // No PDF content, account numbers, free text from the statement or parser metadata.
-  return [...cards.filter((c) => c.id !== id), { ...current, id, rows, payment }].sort((a, b) => a.id - b.id);
+  return [
+    ...cards.filter((c) => c.id !== id),
+    { ...current, id, rows, payment, ...(name ? { name } : {}) },
+  ].sort((a, b) => a.id - b.id);
 }
 export function totals(cards) {
   if (!cards.length) return [];
