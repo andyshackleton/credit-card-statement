@@ -48,11 +48,16 @@ def exercise(browser, plus, event):
         with page.expect_file_chooser() as picker:
             hero.get_by_role("button", name="Check one statement for free").click()
         assert not picker.value.is_multiple()
-        entry = hero.get_by_role("button", name="Sign in to Plus", exact=True)
+        hero.get_by_role("button", name="Find my PDF").click()
+        page.locator("dialog[open]").get_by_role("button", name="Try Plus", exact=True).wait_for()
+        page.keyboard.press("Escape")
+        entry = hero.get_by_role("button", name="Try Plus", exact=True)
+        assert "Free preview" in entry.inner_text()
         assert "Upload multiple statements at once" in entry.inner_text()
         assert entry.bounding_box()["y"] + entry.bounding_box()["height"] < page.locator(".mobileDock").bounding_box()["y"]
         entry.click()
-        assert page.locator(".verifyForm h2").inner_text() == "Sign in to Plus"
+        assert page.locator(".verifyForm h2").inner_text() == "Get started with Plus"
+        assert "No payment details needed" in page.locator(".verifyForm").inner_text()
     else:
         page.locator(".mobileHow").click()
     page.locator("input[type=email]").fill("fictional@example.org")
@@ -72,8 +77,10 @@ def exercise(browser, plus, event):
             hero.get_by_role("button", name="Open my dashboard").click()
             dashboard.wait_for()
         else:
-            page.get_by_role("button", name="Enable Plus and save figures").wait_for()
-            page.locator("dialog[open] .close").click()
+            page.get_by_role("button", name="Start using Plus").wait_for()
+            page.locator(".plusStorage summary").click()
+            assert "encrypts your history" in page.locator(".plusStorage").inner_text()
+            page.get_by_role("button", name="Stay on Free").click()
         assert not {"enable", "check", "import"}.intersection(actions)
     assert actions.count("verify") == 1
     dashboard.get_by_role("button", name="Privacy", exact=True).click()

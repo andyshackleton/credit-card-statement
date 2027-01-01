@@ -57,9 +57,14 @@ const faq = [
       'Free checks one PDF at a time. In Plus, select PDFs from several cards and months at once, then check the suggested groups. Each PDF can be up to 15 MB and 30 pages. You need to be able to select text in the PDF. Scans, screenshots and password-protected files won’t work.',
   },
   {
+    title: 'Do I need an account to try Plus?',
+    content:
+      'You don’t need to sign up first or upload a statement on Free. Choose Try Plus and enter your email. After you enter the 8-digit code, you can choose whether to start saving your history. If you already use Plus, the code takes you straight to your dashboard. The preview is free and won’t start a paid subscription.',
+  },
+  {
     title: 'Can I add statements from several cards at once?',
     content:
-      'Yes. Sign in to Plus, tap Add statements and select your PDFs together. They can cover different cards and months. We’ll suggest groups and flag anything uncertain. Review the groups, move or leave out any PDFs and save in one go.',
+      'Yes. Choose Try Plus and enter your email. You can start with Plus straight away or sign in to an existing account. Tap Add statements and select your PDFs together. They can cover different cards and months. We’ll suggest groups and flag anything uncertain. Review the groups, move or leave out any PDFs and save in one go.',
   },
   {
     title: 'Does my statement leave my device?',
@@ -96,12 +101,13 @@ function Logo({ onClick }) {
   );
 }
 function HomeAction({ icon: Icon, label, hint, primary, plusEntry, onClick }) {
+  const offer = plusEntry && !primary;
   const hintId = useId();
   return (
     <Button
       size="lg"
       aria-label={label}
-      aria-describedby={hintId}
+      aria-describedby={offer ? hintId + '-offer ' + hintId : hintId}
       variant={primary ? 'primary' : 'secondary'}
       className={'homeAction ' + (primary ? 'cta' : 'alt') + (plusEntry ? ' plusEntry' : '')}
       onClick={onClick}
@@ -109,7 +115,14 @@ function HomeAction({ icon: Icon, label, hint, primary, plusEntry, onClick }) {
       <span className="homeActionText">
         <Icon size={22} aria-hidden="true" />
         <span>
-          <strong>{label}</strong>
+          <strong>
+            {label}
+            {offer && (
+              <span id={hintId + '-offer'} className="previewLabel">
+                Free preview
+              </span>
+            )}
+          </strong>
           <small id={hintId}>{hint}</small>
         </span>
         <ArrowRight size={19} aria-hidden="true" />
@@ -327,7 +340,7 @@ export default function App() {
     }
     dashboard('progress');
   }
-  const plusLabel = profile?.plus ? 'Add statements' : profile?.canEnable ? 'Try Plus' : 'Sign in to Plus';
+  const plusLabel = profile?.plus ? 'Add statements' : 'Try Plus';
   const showPlus = !profile || profile.plus || profile.canEnable;
   function openPlus() {
     if (busy) return;
@@ -467,7 +480,7 @@ export default function App() {
       setError(
         profile?.plus
           ? 'Select up to 600 PDFs at a time.'
-          : 'Choose one PDF at a time, or sign in to Plus to add several months.',
+          : 'Choose one PDF at a time, or try Plus to add several months.',
       );
       setModal('reader');
       return;
@@ -543,7 +556,7 @@ export default function App() {
       pending.current = null;
       intent.current = null;
       if (!user.plus) {
-        setError('Sign in to Plus to add several months. Free checks one PDF at a time.');
+        setError('Use Plus to add several months. Free checks one PDF at a time.');
         setModal('reader');
         return;
       }
@@ -934,7 +947,7 @@ export default function App() {
                       ['My Progress · Sample', ChartSpline, () => jump('progress')],
                       ['My Plan · Sample', CalendarDays, () => jump('plan')],
                       ['Compare monthly payments', ChartSpline, () => choose('repayments')],
-                      ['Multiple cards · Plus preview', WalletCards, () => choose('cards')],
+                      ...(showPlus ? [['Multiple cards · Plus preview', WalletCards, openPlus]] : []),
                     ],
                   ],
                   [
@@ -1032,7 +1045,11 @@ export default function App() {
               setBusy={setBusy}
             />
           ) : modal === 'consent' ? (
-            <Consent withReport={!!data && data !== example} {...{ busy, enable, error }} />
+            <Consent
+              withReport={!!data && data !== example}
+              decline={closeModal}
+              {...{ busy, enable, error }}
+            />
           ) : modal === 'batch' && batch && profile?.plus ? (
             <ImportMonths batch={batch} busy={busy} save={saveBatch} close={closeModal} />
           ) : modal === 'pickCard' ? (
@@ -1096,7 +1113,7 @@ export default function App() {
                   [
                     FileCheck2,
                     'My Progress',
-                    'Free checks one PDF at a time with an email code. Sign in to Plus to add several PDFs at once. We’ll group them by card for you to review.',
+                    'Free checks one PDF at a time with an email code. Choose Try Plus to add several PDFs at once. We’ll group them by card for you to review.',
                   ],
                   [
                     ChartSpline,

@@ -112,7 +112,7 @@ export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail =
         {sent
           ? 'Enter your code'
           : plusEntry
-            ? 'Sign in to Plus'
+            ? 'Get started with Plus'
             : hasFile
               ? 'Check your statement'
               : 'Sign in with email'}
@@ -153,8 +153,8 @@ export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail =
         <>
           {plusEntry ? (
             <p>
-              We’ll email you an 8-digit code. Once signed in, tap <strong>Add statements</strong> to select
-              PDFs from multiple cards and months.
+              New to Plus? All you need is your email. We’ll send an 8-digit code to get you started or sign
+              you back in.
             </p>
           ) : (
             <p>We’ll email you an 8-digit code to {hasFile ? 'open your statement' : 'sign in'}.</p>
@@ -204,6 +204,7 @@ export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail =
           <Button type="submit" className="cta compact" disabled={!!busy}>
             {busy || 'Email me a code'} <ArrowRight size={17} />
           </Button>
+          {plusEntry && <p className="smallPrint">Free during the preview. No payment details needed.</p>}
           {hasFile && (
             <p className="smallPrint">
               Free includes three different statements a month. Each upload needs a new code.
@@ -215,36 +216,46 @@ export function Verify({ hasFile, plusEntry, done, busy, setBusy, initialEmail =
   );
 }
 
-export function Consent({ enable, busy, error, withReport }) {
+export function Consent({ enable, decline, busy, error, withReport }) {
   return (
     <>
       <div className="eyebrow">
         <WalletCards size={18} />
         Plus preview · £0
       </div>
-      <h2 id="title">Remember my progress</h2>
+      <h2 id="title">{withReport ? 'Save my progress with Plus' : 'Set up Plus'}</h2>
       <p>
-        Add multiple statements at once and track all your cards month by month. No subscription or payment
-        will start.
+        {withReport
+          ? 'Save this statement and track your cards month by month.'
+          : 'Add statements from several cards at once and track your progress month by month.'}{' '}
+        No subscription or payment will start.
       </p>
       <p>
-        When you enable Plus, we automatically save {withReport ? 'this report’s monthly figures and ' : ''}
-        figures from future checks, including statement dates, minimum payments, due dates, credit limits and
-        rate details. We also save any nicknames, payment scenarios and target month you set. Your PDF, card
-        numbers and transactions stay on this device.
+        We’ll save {withReport ? 'this statement’s figures and ' : ''}your future statement figures and plans
+        in your account. Your PDFs, card numbers and transactions stay on this device.
       </p>
-      <p>
-        Our server encrypts your history before storing it and decrypts it when you sign in. You can remove
-        cards in My account.
-      </p>
+      <details className="plusStorage">
+        <summary>What gets saved?</summary>
+        <p>
+          We save monthly figures such as balances, dates, minimum payments, credit limits and rates, plus any
+          nicknames, payment scenarios and target month you set.
+        </p>
+        <p>
+          Our server encrypts your history for storage and decrypts it when you sign in. You can remove cards
+          in My account.
+        </p>
+      </details>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
       <Button className="cta compact" disabled={!!busy} onClick={enable}>
-        {busy || 'Enable Plus and save figures'}
+        {busy || (withReport ? 'Enable Plus and save figures' : 'Start using Plus')}
       </Button>
+      <button className="link stayFree" type="button" onClick={decline} disabled={!!busy}>
+        Stay on Free
+      </button>
     </>
   );
 }

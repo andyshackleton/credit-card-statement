@@ -115,6 +115,40 @@
   font-weight: 600;
   font-size: 1.055rem;
 }
+.homeActionText .previewLabel {
+  display: inline-block;
+  margin-left: 9px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: #e7d8f1;
+  color: #602b78;
+  font-size: 0.75rem;
+  font-weight: 550;
+  vertical-align: 1px;
+  letter-spacing: -0.01em;
+}
+.plusStorage {
+  margin: -8px 0 14px;
+}
+.plusStorage summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 500;
+  padding-block: 10px;
+}
+.modal .plusStorage p {
+  font-size: 0.9rem;
+  margin: 4px 0 12px;
+}
+.modal .stayFree {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 0.94rem;
+}
 .homeActionText small {
   display: block;
   margin-top: 3px;
