@@ -1,3 +1,4 @@
+import { dayNumber } from './reminders.mjs';
 import { history } from './journey.mjs';
 import { projectPayoff } from '../public/payoff.mjs';
 
@@ -60,6 +61,48 @@ export const cards = [
     [64, 16, 125, 24],
   ]),
 ];
+// The walkthrough is a snapshot. Use the same statement month, due date and
+// figures as Free even if the browser clock moves on to a different month.
+export const sampleToday = Date.UTC(2026, 11, 31) / 86400000;
+export function sampleRow(i, index) {
+  const r = cards[i][index];
+  const month = 2026 * 12 + 6 + index;
+  return {
+    month,
+    issued: new Date(Date.UTC(Math.floor(month / 12), (month % 12) + 1, 0)).getUTCDate(),
+    planType: 1,
+    creditLimit: pence(limits[i]),
+    dueDay: dayNumber(r.due),
+    purchaseRate: Math.round(r.rate * 10000),
+    minimum: pence(r.minimum),
+    balance: pence(r.closing),
+    previousBalance: pence(r.opening),
+    spending: pence(r.spent),
+    fees: 0,
+    interest: pence(r.charges),
+    paymentsReceived: pence(r.paid),
+  };
+}
+export function sampleAccount({
+  who = 'Alex',
+  plan = defaultPlan,
+  aliases = names,
+  imported = [],
+  alerts = {},
+} = {}) {
+  return {
+    displayName: who,
+    target: plan.target ? Number(plan.target.slice(0, 4)) * 12 + Number(plan.target.slice(5)) - 1 : null,
+    cards: cards.map((series, i) => ({
+      id: i + 1,
+      name: aliases[i],
+      payment: pence(plan.amounts[i]),
+      ...alerts[i + 1],
+      rows: series.slice(0, imported.includes(i) ? 7 : 6).map((_, j) => sampleRow(i, j)),
+    })),
+  };
+}
+
 export const label = (i) => months[i] + ' ' + (i === 6 ? '2027' : '2026');
 export function combined(month) {
   return Object.fromEntries(

@@ -38,6 +38,7 @@ import {
   defaultPlan,
   allowance,
   sampleFacts,
+  sampleAccount,
   availableMonth,
   useCheck,
 } from './portfolio.mjs';
@@ -733,38 +734,7 @@ function PlusDashboard({ model, setModel, exit, goFree, startPlan, signOut }) {
           </div>
         </Popup>
       )}
-      {popup === 'data' && (
-        <DataControls
-          demo
-          close={close}
-          exit={exit}
-          profile={{
-            displayName: who,
-            target: plan.target
-              ? Number(plan.target.slice(0, 4)) * 12 + Number(plan.target.slice(5)) - 1
-              : null,
-            cards: cards.map((series, i) => ({
-              id: i + 1,
-              name: aliases[i],
-              payment: Math.round(plan.amounts[i] * 100),
-              ...model.alerts?.[i + 1],
-              rows: series.slice(0, imported.includes(i) ? 7 : 6).map((r, j) => ({
-                month: 2026 * 12 + 6 + j,
-                previousBalance: Math.round(r.opening * 100),
-                balance: Math.round(r.closing * 100),
-                interest: Math.round(r.charges * 100),
-                spending: Math.round(r.spent * 100),
-                fees: 0,
-                paymentsReceived: Math.round(r.paid * 100),
-                minimum: Math.round(r.minimum * 100),
-                dueDay: dayNumber(r.due),
-                purchaseRate: Math.round(r.rate * 10000),
-                creditLimit: [500000, 300000, 200000][i],
-              })),
-            })),
-          }}
-        />
-      )}
+      {popup === 'data' && <DataControls demo close={close} exit={exit} profile={sampleAccount(model)} />}
       {popup === 'account' && (
         <Popup title={who} close={close}>
           <p>

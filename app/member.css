@@ -673,3 +673,31 @@
 .dataControls .dataExpiry + p {
   font-size: 0.89rem;
 }
+
+.savedOverview .singleTop .scope {
+  font-size: inherit;
+  letter-spacing: inherit;
+  min-width: 0;
+  gap: 7px;
+  text-align: left;
+}
+.savedOverview .singleTop .scope > * {
+  flex-shrink: 0;
+}
+.savedOverview .savedHistory {
+  margin-top: 22px;
+  padding-top: 19px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.accountPreview .savedHistory h2 {
+  font-size: 1.08rem;
+}
+.savedHistory span {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}

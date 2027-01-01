@@ -62,3 +62,25 @@ export function balanceSteps(row) {
     },
   ];
 }
+
+// Saved statements use pence. Only draw the same balance bridge as a fresh
+// report if the full movement reconciles, including fees and refunds.
+export function savedStatementView(row) {
+  if (!row) return null;
+  const { previousBalance, spending, interest, fees, paymentsReceived, balance, minimum } = row;
+  if (
+    ![previousBalance, spending, interest, fees, paymentsReceived, balance].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) ||
+    previousBalance + spending + interest + fees - paymentsReceived !== balance
+  )
+    return null;
+  return {
+    opening: previousBalance / 100,
+    spent: spending / 100,
+    charges: interest / 100,
+    paid: paymentsReceived / 100,
+    closing: balance / 100,
+    minimum: minimum == null ? null : minimum / 100,
+  };
+}

@@ -133,12 +133,6 @@ function Share({ row, total, metric }) {
 
 export function StatementOverview({ row, card = 0, name, period, plan }) {
   const [metric, setMetric] = useState('closing');
-  const change = Math.round((row.closing - row.opening) * 100) / 100;
-  const steps = balanceSteps(row);
-  const due =
-    row.due instanceof Date
-      ? row.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-      : row.due;
   return (
     <section className="pane overviewPane singleOverview" aria-label="Statement overview">
       <div className="singleTop">
@@ -149,6 +143,20 @@ export function StatementOverview({ row, card = 0, name, period, plan }) {
         <span>{period}</span>
       </div>
       <MetricSelect {...{ metric, setMetric }} />
+      <StatementSummary {...{ row, metric, plan }} />
+    </section>
+  );
+}
+
+export function StatementSummary({ row, metric, plan }) {
+  const change = Math.round((row.closing - row.opening) * 100) / 100;
+  const steps = balanceSteps(row);
+  const due =
+    row.due instanceof Date
+      ? row.due.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      : row.due;
+  return (
+    <>
       <div className="singleMetric" aria-live="polite">
         <p>
           {metric === 'closing'
@@ -179,6 +187,6 @@ export function StatementOverview({ row, card = 0, name, period, plan }) {
         <ChevronRight size={18} />
         <span className="srPlan">Open My Plan</span>
       </button>
-    </section>
+    </>
   );
 }

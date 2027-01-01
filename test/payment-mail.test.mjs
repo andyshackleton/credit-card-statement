@@ -23,6 +23,8 @@ const today = todayUK();
 const now = new Date(today * 86400000);
 const row = {
   ...summarise(example),
+  // Both today’s month and the next fixture month must have this day.
+  issued: 1,
   month: now.getUTCFullYear() * 12 + now.getUTCMonth(),
   dueDay: today + 3,
 };

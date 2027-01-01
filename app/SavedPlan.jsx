@@ -1,10 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Button } from './arc/button/button';
 import { Input } from './arc/input/input';
 import { CardIcon } from './StatementOverview';
 import { Chart, gbp } from './plan';
 import { monthLabel } from './history.mjs';
 import { cardName, combinedPlan, forecast, monthName, paymentError, pounds, toPence } from './saved-plan.mjs';
+import { sampleToday } from './portfolio.mjs';
 import { todayUK } from './reminders.mjs';
 
 function initial(cards) {
@@ -72,21 +73,27 @@ function comparison(result, base) {
 const savedValues = (profile) =>
   JSON.stringify([profile.target, profile.cards.map((c) => [c.id, c.payment])]);
 
-export function SavedPlan({ profile, save, busy, demo }) {
+export function SavedPlan({ profile, save, busy, demo, selectedCard, showAll }) {
   const panel = useRef(null);
   const { cards } = profile;
-  const active = cards.filter((c) => c.rows.at(-1).balance > 0);
-  const [draft, edit] = useState(() => initial(active)),
+  const eligible = cards.filter((c) => c.rows.at(-1).balance > 0);
+  const active = selectedCard ? eligible.filter((c) => c.id === selectedCard.id) : eligible;
+  const [draft, edit] = useState(() => initial(eligible)),
     [target, setTarget] = useState(profile.target ?? ''),
     [checks, confirm] = useState({});
   const [saving, wait] = useState(false),
     [message, notify] = useState(''),
     [error, fail] = useState('');
   const [baseline, track] = useState(() => savedValues(profile));
-  const today = todayUK();
+  useEffect(() => {
+    notify('');
+    fail('');
+  }, [selectedCard?.id]);
+  const today = demo ? sampleToday : todayUK();
   const newest = Math.max(...active.map((c) => c.rows.at(-1).month));
   const changed =
-    active.some((c) => toPence(draft[c.id]) !== c.payment) || (target || null) !== (profile.target ?? null);
+    active.some((c) => toPence(draft[c.id]) !== c.payment) ||
+    (!selectedCard && (target || null) !== (profile.target ?? null));
   const valid = active.every((c) => !paymentError(c.rows.at(-1), toPence(draft[c.id])));
   const saved = combinedPlan(active.map((c) => forecast(c, c.payment, today, checks[c.id])));
   const estimates = active.map((c) => forecast(c, toPence(draft[c.id]), today, checks[c.id]));
@@ -94,9 +101,14 @@ export function SavedPlan({ profile, save, busy, demo }) {
   const compare = !!saved && active.some((c) => c.payment !== toPence(draft[c.id]));
   const diff = target && result ? result.finish - target : 0;
   function reset() {
-    edit(initial(active));
-    setTarget(profile.target ?? '');
-    confirm({});
+    if (selectedCard && baseline === savedValues(profile)) {
+      edit({ ...draft, ...initial(active) });
+      confirm({ ...checks, [selectedCard.id]: {} });
+    } else {
+      edit(initial(eligible));
+      setTarget(profile.target ?? '');
+      confirm({});
+    }
     track(savedValues(profile));
     notify('');
     fail('');
@@ -113,10 +125,10 @@ export function SavedPlan({ profile, save, busy, demo }) {
     fail('');
     try {
       const next = await save('plan', {
-        target: target || null,
+        target: selectedCard ? (profile.target ?? null) : target || null,
         entries: cards.map((c) => ({
           id: c.id,
-          payment: c.rows.at(-1).balance > 0 ? toPence(draft[c.id]) : c.payment,
+          payment: active.includes(c) ? toPence(draft[c.id]) : c.payment,
         })),
       });
       track(savedValues(next));
@@ -127,11 +139,21 @@ export function SavedPlan({ profile, save, busy, demo }) {
       wait(false);
     }
   }
+  const allCards = selectedCard && (
+    <button className="link" disabled={saving} onClick={showAll}>
+      All cards
+    </button>
+  );
   if (!active.length)
     return (
       <section className="pane savedEmpty">
         <h2>No balances to repay</h2>
-        <p>My Plan uses the latest statement on each card. There’s no positive balance to model right now.</p>
+        <p>
+          {selectedCard
+            ? cardName(selectedCard) + ' has no positive balance on its latest statement.'
+            : 'My Plan uses the latest statement on each card. There’s no positive balance to model right now.'}
+        </p>
+        {allCards}
       </section>
     );
   return (
@@ -147,8 +169,15 @@ export function SavedPlan({ profile, save, busy, demo }) {
         <strong>{result ? monthName(result.finish) : 'View details'} →</strong>
       </button>
       <section className="pane scenarioControls">
-        <h2>Monthly payments</h2>
-        <p>Try a monthly amount for each card.</p>
+        <div className="spread">
+          <h2>{selectedCard ? 'Monthly payment' : 'Monthly payments'}</h2>
+          {allCards}
+        </div>
+        <p>
+          {selectedCard
+            ? 'Changes apply to ' + cardName(selectedCard) + ' only.'
+            : 'Try a monthly amount for each card.'}
+        </p>
         {active.map((c, i) => {
           const row = c.rows.at(-1),
             check = checks[c.id] || {},
@@ -204,31 +233,37 @@ export function SavedPlan({ profile, save, busy, demo }) {
             </div>
           );
         })}
-        <div className="spread paySum">
-          <span>Starting monthly total</span>
-          <strong>{valid ? gbp(active.reduce((sum, c) => sum + toPence(draft[c.id]), 0) / 100) : '—'}</strong>
-        </div>
-        <label className="spread goalLabel">
-          My target
-          <select
-            disabled={saving}
-            value={target}
-            onChange={(e) => {
-              change();
-              setTarget(Number(e.target.value) || '');
-            }}
-          >
-            <option value="">No target</option>
-            {target && (target <= newest || target > newest + 60) ? (
-              <option value={target}>{monthName(target)}</option>
-            ) : null}
-            {Array.from({ length: 60 }, (_, i) => (
-              <option key={i} value={newest + 1 + i}>
-                {monthName(newest + 1 + i)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!selectedCard && (
+          <>
+            <div className="spread paySum">
+              <span>Starting monthly total</span>
+              <strong>
+                {valid ? gbp(active.reduce((sum, c) => sum + toPence(draft[c.id]), 0) / 100) : '—'}
+              </strong>
+            </div>
+            <label className="spread goalLabel">
+              My target
+              <select
+                disabled={saving}
+                value={target}
+                onChange={(e) => {
+                  change();
+                  setTarget(Number(e.target.value) || '');
+                }}
+              >
+                <option value="">No target</option>
+                {target && (target <= newest || target > newest + 60) ? (
+                  <option value={target}>{monthName(target)}</option>
+                ) : null}
+                {Array.from({ length: 60 }, (_, i) => (
+                  <option key={i} value={newest + 1 + i}>
+                    {monthName(newest + 1 + i)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
       </section>
       <section ref={panel} tabIndex={-1} className="pane forecastPanel">
         <p>
@@ -240,7 +275,7 @@ export function SavedPlan({ profile, save, busy, demo }) {
             <div aria-live="polite">
               <strong>{monthName(result.finish)}</strong>
               <p>
-                {target
+                {target && !selectedCard
                   ? diff === 0
                     ? 'Matches your target'
                     : Math.abs(diff) +
@@ -287,7 +322,9 @@ export function SavedPlan({ profile, save, busy, demo }) {
             ))}
           </dl>
         )}
-        {active.length < cards.length && <p>Cards with zero or credit balances are excluded.</p>}
+        {!selectedCard && active.length < cards.length && (
+          <p>Cards with zero or credit balances are excluded.</p>
+        )}
         <div className="scenarioActions">
           <Button className="cta compact" disabled={!valid || !changed || saving || !!busy} onClick={submit}>
             {saving ? 'Saving…' : 'Save scenario'}
@@ -304,7 +341,9 @@ export function SavedPlan({ profile, save, busy, demo }) {
         <p role="status">
           {message ||
             (changed
-              ? 'Unsaved scenario. Only payment amounts and your target month are saved.'
+              ? selectedCard
+                ? 'Unsaved payment for this card.'
+                : 'Unsaved scenario. Only payment amounts and your target month are saved.'
               : saved
                 ? 'Your saved scenario.'
                 : 'Enter an amount to explore your payments.')}

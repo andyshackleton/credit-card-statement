@@ -21,7 +21,8 @@ import { Input } from './arc/input/input';
 import { MobileNav } from './MobileNav';
 import { PaymentAlerts } from './PaymentAlerts';
 import { Trend, Popup, Brand } from './AccountUI';
-import { CardIcon, Change, MetricSelect } from './StatementOverview';
+import { savedStatementView } from './statement-view.mjs';
+import { CardIcon, Change, MetricSelect, StatementSummary } from './StatementOverview';
 import { CardFacts } from './CardFacts';
 import { savedFacts } from './card-facts.mjs';
 import { totals } from './records.mjs';
@@ -29,6 +30,7 @@ import { monthLabel } from './history.mjs';
 import { dayLabel } from './reminders.mjs';
 import { gbp } from './plan';
 import { cardName, monthName, pounds, combinedPlan, forecast } from './saved-plan.mjs';
+import { sampleToday } from './portfolio.mjs';
 import { SavedPlan } from './SavedPlan';
 
 const money = (n) => (n == null ? '—' : gbp(pounds(n)));
@@ -64,14 +66,16 @@ function Breakdown({ row }) {
   );
 }
 
-function Progress({ cards, open, close, popup, ledger, showPlan, choose }) {
-  const [id, focus] = useState(0),
-    [key, pick] = useState(null),
+function Progress({ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose }) {
+  const [selected, setSelected] = useState(null),
     [metric, setMetric] = useState('closing');
   const panel = useRef(null);
   const card = cards.length === 1 ? cards[0] : cards.find((c) => c.id === id);
   const rows = card ? card.rows : totals(cards);
+  const key = selected?.id === id ? selected.month : null;
+  const pick = (month) => setSelected({ id, month });
   const row = rows.find((r) => r.month === key) ?? rows.at(-1);
+  const statement = card && savedStatementView(row);
   const previous = rows.find((r) => r.month === row?.month - 1);
   const newest = Math.max(...cards.map((c) => c.rows.at(-1).month));
   const name = card ? cardName(card) : 'All cards';
@@ -83,11 +87,14 @@ function Progress({ cards, open, close, popup, ledger, showPlan, choose }) {
     series.every((r, i) => r[field] != null && (!i || r.month === series[i - 1].month + 1));
   const before = previous?.[field] ?? (metric === 'closing' ? row?.previousBalance : null);
   const plan = combinedPlan(
-    cards.filter((c) => c.rows.at(-1).balance > 0).map((c) => forecast(c, c.payment)),
+    (card ? [card] : cards)
+      .filter((c) => c.rows.at(-1).balance > 0)
+      .map((c) => forecast(c, c.payment, demo ? sampleToday : undefined)),
   );
   function select(next, month = null) {
     focus(next);
-    pick(month);
+    setSelected({ id: next, month });
+    setMetric('closing');
     close();
     if (window.matchMedia('(max-width: 990px)').matches)
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
@@ -96,21 +103,48 @@ function Progress({ cards, open, close, popup, ledger, showPlan, choose }) {
     <>
       <div className="accountGrid">
         <section ref={panel} className="pane overviewPane savedOverview">
-          <div className="plotTop">
-            {cards.length === 1 ? (
-              <span className="scope">
-                <WalletCards size={21} />
-                {name}
-              </span>
-            ) : (
-              <button className="scope" onClick={() => open('filter')}>
-                <WalletCards size={21} />
-                {name}
-                <ChevronDown size={17} />
-              </button>
-            )}
-            <MetricSelect {...{ metric, setMetric }} />
-          </div>
+          {statement ? (
+            <div className="singleOverview">
+              <div className="singleTop">
+                {cards.length > 1 ? (
+                  <button className="scope" onClick={() => open('filter')}>
+                    <CardIcon id={tone(card)} />
+                    {name}
+                    <ChevronDown size={16} />
+                  </button>
+                ) : (
+                  <span className="scope">
+                    <CardIcon id={tone(card)} />
+                    {name}
+                  </span>
+                )}
+                <span>{monthName(row.month)}</span>
+              </div>
+              <MetricSelect {...{ metric, setMetric }} />
+              <StatementSummary
+                key={card.id + '-' + row.month}
+                metric={metric}
+                row={{ ...statement, due: row.dueDay != null ? dayLabel(row.dueDay) : null }}
+                plan={showPlan}
+              />
+            </div>
+          ) : (
+            <div className="plotTop">
+              {cards.length === 1 ? (
+                <span className="scope">
+                  <WalletCards size={21} />
+                  {name}
+                </span>
+              ) : (
+                <button className="scope" onClick={() => open('filter')}>
+                  <WalletCards size={21} />
+                  {name}
+                  <ChevronDown size={17} />
+                </button>
+              )}
+              <MetricSelect {...{ metric, setMetric }} />
+            </div>
+          )}
           {!card && rows.at(-1)?.month !== newest && (
             <p className="savedNote">
               Combined totals need every card for the same month. Still missing for {monthLabel(newest)} —{' '}
@@ -123,28 +157,37 @@ function Progress({ cards, open, close, popup, ledger, showPlan, choose }) {
           )}
           {row ? (
             <>
-              <div className="chartAmount" aria-live="polite">
-                <p>
-                  {monthName(row.month)} · {labels[metric]}
-                </p>
-                <strong>{money(row[field])}</strong>
-                <div>
-                  {row[field] != null && before != null ? (
-                    <>
-                      <Change amount={pounds(row[field] - before)} />
+              {statement ? (
+                series.length > 1 && (
+                  <div className="savedHistory">
+                    <h2>{{ closing: 'Balance', spent: 'Spending', charges: 'Interest' }[metric]} history</h2>
+                    <span>Choose a month</span>
+                  </div>
+                )
+              ) : (
+                <div className="chartAmount" aria-live="polite">
+                  <p>
+                    {monthName(row.month)} · {labels[metric]}
+                  </p>
+                  <strong>{money(row[field])}</strong>
+                  <div>
+                    {row[field] != null && before != null ? (
+                      <>
+                        <Change amount={pounds(row[field] - before)} />
+                        <span>
+                          {previous?.[field] != null
+                            ? 'since ' + monthLabel(previous.month)
+                            : 'since opening balance'}
+                        </span>
+                      </>
+                    ) : (
                       <span>
-                        {previous?.[field] != null
-                          ? 'since ' + monthLabel(previous.month)
-                          : 'since opening balance'}
+                        {row[field] == null ? 'Unavailable for this month' : 'No previous month to compare'}
                       </span>
-                    </>
-                  ) : (
-                    <span>
-                      {row[field] == null ? 'Unavailable for this month' : 'No previous month to compare'}
-                    </span>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
               {plot ? (
                 <Trend
                   series={series.map((r) => ({ [metric]: pounds(r[field]) }))}
@@ -283,7 +326,9 @@ function Progress({ cards, open, close, popup, ledger, showPlan, choose }) {
           </div>
           {plan ? (
             <>
-              <p>Estimated finish · Saved payments</p>
+              <p>
+                {name} · {card ? monthLabel(card.rows.at(-1).month) : 'Saved payments'}
+              </p>
               <strong>{monthName(plan.finish)}</strong>
               <p>Starting at {gbp(plan.payment)} a month.</p>
             </>
@@ -461,6 +506,8 @@ export function Member({
   demo = false,
 }) {
   const { cards, displayName } = profile;
+  const [id, focus] = useState(0);
+  const selectedCard = cards.length > 1 ? cards.find((c) => c.id === id) : null;
   const [view, setView] = useState(initialView || 'progress'),
     [popup, open] = useState('');
   const total = cards.reduce((sum, c) => sum + c.rows.length, 0);
@@ -557,10 +604,12 @@ export function Member({
                 save={(values) => save('reminder', values)}
                 disabled={!!busy}
               />
-              <Progress {...{ cards, open, close, popup, ledger, showPlan, choose }} />
+              <Progress {...{ cards, id, focus, demo, open, close, popup, ledger, showPlan, choose }} />
             </div>
             <div hidden={view !== 'plan'}>
               <SavedPlan
+                selectedCard={selectedCard}
+                showAll={() => focus(0)}
                 demo={demo}
                 key={JSON.stringify(cards.map((c) => [c.id, c.rows.at(-1).month, c.rows.at(-1).balance]))}
                 profile={profile}
